@@ -29,10 +29,10 @@ Bot.setProperty("user_caption_state_" + user.telegramid, "", "string");
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
-// Primary Keyboard with style: "primary" - Upload options reserved for Admin only
-var primaryKeyboard;
+// Primary Keyboard reserved for Admin only; Normal users have no upload/menu buttons
+var userMarkup;
 if (isAdmin) {
-  primaryKeyboard = [
+  var primaryKeyboard = [
     [
       { text: "📄 Single Upload", style: "primary" },
       { text: "📦 Bulk Upload", style: "primary" }
@@ -46,12 +46,9 @@ if (isAdmin) {
       { text: "🆘 Support", style: "primary" }
     ]
   ];
+  userMarkup = { keyboard: primaryKeyboard, resize_keyboard: true };
 } else {
-  primaryKeyboard = [
-    [
-      { text: "🆘 Support", style: "primary" }
-    ]
-  ];
+  userMarkup = { remove_keyboard: true };
 }
 
 function escapeHtml(str) {
@@ -99,8 +96,8 @@ var defaultText = isAdmin ? (
 ) : (
   "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
   "Welcome to <b>File Store Bot</b>.\n\n" +
-  "Open any shared file link to download your files directly here.\n\n" +
-  "If you need help, click <b>🆘 Support</b> below:"
+  "📥 <b>You can download files shared with you using their download links.</b>\n\n" +
+  "⚠️ <i>Note: Only Admin has permission to upload files. Normal users cannot upload files.</i>"
 );
 
 // Send single clean message with Primary Keyboard in HTML mode
@@ -111,7 +108,7 @@ if (wm.type === "photo" && wm.media) {
     photo: wm.media,
     caption: photoCap,
     parse_mode: "HTML",
-    reply_markup: { keyboard: primaryKeyboard, resize_keyboard: true }
+    reply_markup: userMarkup
   });
 } else if (wm.type === "video" && wm.media) {
   var videoCap = (wm.caption && wm.caption.indexOf("/") !== 0 && wm.caption.indexOf("/onSetWelcome") === -1) ? formatPlaceholders(wm.caption) : defaultText;
@@ -120,7 +117,7 @@ if (wm.type === "photo" && wm.media) {
     video: wm.media,
     caption: videoCap,
     parse_mode: "HTML",
-    reply_markup: { keyboard: primaryKeyboard, resize_keyboard: true }
+    reply_markup: userMarkup
   });
 } else {
   var textMsg = (wm && wm.text && wm.text.indexOf("/") !== 0 && wm.text.indexOf("/onSetWelcome") === -1) ? formatPlaceholders(wm.text) : defaultText;
@@ -128,6 +125,6 @@ if (wm.type === "photo" && wm.media) {
     chat_id: user.telegramid,
     text: textMsg,
     parse_mode: "HTML",
-    reply_markup: { keyboard: primaryKeyboard, resize_keyboard: true }
+    reply_markup: userMarkup
   });
 }

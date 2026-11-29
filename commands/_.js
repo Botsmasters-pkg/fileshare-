@@ -393,8 +393,12 @@ if (incomingText) {
     return;
   }
 
-  // Clone Bot Command (/41 only)
+  // Clone Bot Command (/41 only) - Admin Only
   if (t === "/41" || low === "41" || low.indexOf("/41 ") === 0 || low.indexOf("41 ") === 0) {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can clone this bot.", { parse_mode: "HTML" });
+      return;
+    }
     var cloneEmailArg = t.replace(/^\/?41\s*/i, "").trim();
     Bot.runCommand("/41 " + cloneEmailArg);
     return;
@@ -655,6 +659,18 @@ if (incomingText) {
   // General text fallback
   if (t === "/start") {
     Bot.runCommand("/start");
+    return;
+  }
+
+  // Normal users cannot perform actions or send commands: they can only download
+  if (!isAdmin) {
+    var fallbackChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
+    Api.sendMessage({
+      chat_id: fallbackChatId,
+      text: "ℹ️ <b>File Store Bot:</b>\n\nOnly the Admin can upload files and manage this bot.\n\nNormal users can only download files using direct file links shared by the Admin.",
+      parse_mode: "HTML",
+      reply_markup: { remove_keyboard: true }
+    });
     return;
   }
 }

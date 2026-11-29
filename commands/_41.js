@@ -12,6 +12,12 @@ CMD*/
 
 if (!user) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) {
+  Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can clone this bot.", { parse_mode: "HTML" });
+  return;
+}
+
 var ADMIN_ID = 8710308658;
 
 // ===== OFFICIAL CHANNEL =====
