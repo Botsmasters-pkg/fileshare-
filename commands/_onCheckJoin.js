@@ -198,11 +198,6 @@ Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  Api.sendMessage({
-    chat_id: user.telegramid,
-    text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your file now...",
-    parse_mode: "HTML"
-  });
   if (effectiveParam.indexOf("batch_") === 0) {
     Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
   } else {
