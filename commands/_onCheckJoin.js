@@ -97,7 +97,7 @@ var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.c
 
 // If user is NOT verified: STOP and prompt to join missing channels
 if (!isVerified) {
-  Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+  Bot.setProperty("live_verified_" + user.telegramid, "", "string");
   if (checkParam && checkParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
   }
@@ -192,8 +192,8 @@ for (var q = 0; q < queue.length; q++) {
   markChannelJoined(queue[q].id, user.telegramid);
 }
 
-// Issue 60-second one-time live verification token for file delivery
-Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+// Issue one-time live verification token for file delivery
+Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {

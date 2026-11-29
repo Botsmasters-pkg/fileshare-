@@ -26,14 +26,18 @@ if (!isAdmin && user) {
     }
   }
   if (activeChannels.length > 0) {
-    var liveVerifiedAt = Bot.getProperty("live_verified_" + user.telegramid, 0);
-    var isRecentlyVerified = liveVerifiedAt && (nowTime - liveVerifiedAt < 60000);
+    var token = Bot.getProperty("live_verified_" + user.telegramid);
+    var isRecentlyVerified = (token === "verified");
     if (!isRecentlyVerified) {
-      Bot.runCommand("/start " + params.trim());
+      Api.sendMessage({
+        chat_id: user.telegramid,
+        text: "⚠️ <b>Membership Verification Required</b>\n<code>———————————————————————</code>\n\nPlease open the shared link to verify your channel membership before downloading.",
+        parse_mode: "HTML"
+      });
       return;
     }
     // Consume one-time live verification token
-    Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+    Bot.setProperty("live_verified_" + user.telegramid, "", "string");
   }
 }
 

@@ -67,7 +67,7 @@ if (nextIndex < queue.length) {
     markChannelJoined(queue[q].id, user.telegramid);
   }
 
-  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+  Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
   var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;

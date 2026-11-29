@@ -106,7 +106,7 @@ if (channelsToVerify.length === 0) {
     markChannelJoined(activeChannels[m].id, user.telegramid);
   }
 
-  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+  Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
@@ -133,7 +133,7 @@ if (channelsToVerify.length === 0) {
 }
 
 // Queue remaining channels for live verification
-Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+Bot.setProperty("live_verified_" + user.telegramid, "", "string");
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 

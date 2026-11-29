@@ -74,13 +74,13 @@ if (rawStartParam) {
 }
 
 // Security: Invalidate any old live verification tokens on fresh /start
-Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+Bot.setProperty("live_verified_" + user.telegramid, "", "string");
 
 // If Admin: always allow direct file delivery or menu
 if (isAdmin) {
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+    Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
     if (rawStartParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + rawStartParam);
     } else {
@@ -120,7 +120,7 @@ Bot.setProperty("forceChannels", forceChannels, "json");
 if (activeChannels.length === 0) {
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+    Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
     if (rawStartParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + rawStartParam);
     } else {
@@ -179,7 +179,7 @@ if (channelsToVerify.length === 0) {
     markChannelJoined(activeChannels[m].id, user.telegramid);
   }
 
-  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+  Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
