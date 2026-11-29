@@ -72,18 +72,23 @@ if (rawStartParam) {
   Bot.setProperty("pending_file_" + user.telegramid, rawStartParam, "string");
 }
 
-// Check Force Channels Auto-Expiry and Active list
+// Check Force Channels Auto-Expiry and Active list (deduplicated)
 var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
 var activeChannels = [];
+var seenIds = {};
 
 for (var i = 0; i < forceChannels.length; i++) {
   var ch = forceChannels[i];
-  if (ch.enabled === false) continue;
-  if (!ch.id || ch.id.indexOf("/fc") !== -1 || (ch.link && ch.link.indexOf("/fc") !== -1)) continue;
+  if (!ch || ch.enabled === false) continue;
+  var chKey = (ch.id || "").toString().toLowerCase().trim();
+  if (!chKey || chKey.indexOf("/fc") !== -1 || (ch.link && ch.link.indexOf("/fc") !== -1)) continue;
+  if (seenIds[chKey]) continue;
+  seenIds[chKey] = true;
+
   if (!ch.expired) {
     if (ch.expiryTime > 0 && now >= ch.expiryTime) {
-      ch.expired = true; // Auto-expired!
+      ch.expired = true;
     } else {
       activeChannels.push(ch);
     }
@@ -91,15 +96,79 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 Bot.setProperty("forceChannels", forceChannels, "json");
 
-// If not admin and active channels exist -> MUST verify live via Telegram API!
+// Check user's channel membership status
+var allJoined = true;
+var unverifiedChannels = [];
+
 if (activeChannels.length > 0 && !isAdmin) {
+  for (var k = 0; k < activeChannels.length; k++) {
+    var ach = activeChannels[k];
+    var rawId = ach.id ? ach.id.toString() : "";
+    var lowerId = rawId.toLowerCase();
+    var cleanId = lowerId.replace("@", "");
+
+    var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
+      Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
+      Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
+      Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid) ||
+      Bot.getProperty("join_req_" + rawId + "_" + user.telegramid) ||
+      Bot.getProperty("join_req_" + lowerId + "_" + user.telegramid) ||
+      Bot.getProperty("join_req_@" + cleanId + "_" + user.telegramid) ||
+      Bot.getProperty("join_req_" + cleanId + "_" + user.telegramid);
+
+    if (!isJoined) {
+      allJoined = false;
+      unverifiedChannels.push(ach);
+    }
+  }
+}
+
+// If user is missing from any mandatory channel: show JOIN buttons directly (0 sub-commands!)
+if (activeChannels.length > 0 && !allJoined && !isAdmin) {
   var checkParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "none");
   if (!checkParam) checkParam = "none";
-  Bot.runCommand("/checkJoin auto " + checkParam);
+
+  var grid = [];
+  var currentRow = [];
+
+  for (var j = 0; j < unverifiedChannels.length; j++) {
+    var link = unverifiedChannels[j].link || ("https://t.me/" + unverifiedChannels[j].id.replace("@", ""));
+    if (link.indexOf("http") !== 0) {
+      link = "https://t.me/" + link.replace("@", "");
+    }
+    currentRow.push({
+      text: "JOIN",
+      url: link,
+      style: "primary"
+    });
+
+    if (currentRow.length === 2) {
+      grid.push(currentRow);
+      currentRow = [];
+    }
+  }
+  if (currentRow.length > 0) {
+    grid.push(currentRow);
+  }
+
+  grid.push([
+    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
+  ]);
+
+  var alertMsg = "📢 <b>Join Required Channel" + (unverifiedChannels.length > 1 ? "s" : "") + "</b>\n<code>———————————————————————</code>\n\n" +
+    "You must join our mandatory channel" + (unverifiedChannels.length > 1 ? "s" : "") + " before you can access this file.\n\n" +
+    "👉 Click <b>JOIN</b> above to join, then click <b>I Have Joined - Check Membership</b> below to get your file immediately:";
+
+  Api.sendMessage({
+    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+    text: alertMsg,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: grid }
+  });
   return;
 }
 
-// User is admin or no force channels are active! If file parameter present, deliver directly:
+// User is verified or admin! Deliver file directly with NO extra sub-command chains!
 var effectiveParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
