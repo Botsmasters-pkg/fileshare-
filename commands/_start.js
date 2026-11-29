@@ -10,26 +10,25 @@
   group: 
 CMD*/
 
-// Auto-detect Bot's own Telegram username dynamically from Telegram API
+// Auto-detect Bot's own Telegram username dynamically without API calls on /start
 var currentBotId = (bot && bot.id) ? bot.id : 0;
 var savedBotId = Bot.getProperty("bb_bot_id");
 var currentCachedUser = Bot.getProperty("bot_username");
 
-// If cloned bot instance or parent username is stuck in a clone:
 if (currentBotId && (currentBotId != 1793554159 || savedBotId !== currentBotId)) {
   if (currentCachedUser === "toxicfighterobot" || savedBotId !== currentBotId) {
     Bot.setProperty("bb_bot_id", currentBotId, "integer");
     Bot.setProperty("bot_username", null);
     Bot.setProperty("bot_id", null);
     Bot.setProperty("bot_first_name", null);
+    currentCachedUser = null;
   }
 }
 
-// Query Telegram API for Bot Username only if not already cached
 if (!currentCachedUser || currentCachedUser === "null") {
-  Api.getMe({
-    on_result: "/onGetBotUsername"
-  });
+  if (bot && bot.name) {
+    Bot.setProperty("bot_username", bot.name, "string");
+  }
 }
 
 // Save user to allBotUsers safely capped
@@ -70,9 +69,30 @@ var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658")
 var rawStartParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
 if (rawStartParam) {
   Bot.setProperty("pending_file_" + user.telegramid, rawStartParam, "string");
+} else {
+  Bot.setProperty("pending_file_" + user.telegramid, "", "string");
 }
 
-// Check Force Channels Auto-Expiry and Active list (deduplicated)
+// Security: Invalidate any old live verification tokens on fresh /start
+Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+
+// If Admin: always allow direct file delivery or menu
+if (isAdmin) {
+  if (rawStartParam) {
+    Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+    if (rawStartParam.indexOf("batch_") === 0) {
+      Bot.runCommand("/downloadBatch " + rawStartParam);
+    } else {
+      Bot.runCommand("/downloadDirect " + rawStartParam);
+    }
+  } else {
+    Bot.runCommand("/showMenu");
+  }
+  return;
+}
+
+// Non-Admin: Check Force Channels Auto-Expiry and Active list (deduplicated)
 var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
 var activeChannels = [];
@@ -96,98 +116,103 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 Bot.setProperty("forceChannels", forceChannels, "json");
 
-function isChannelJoinedOrPending(chObj, uId) {
-  var qRawId = chObj.id ? chObj.id.toString() : "";
-  var qLower = qRawId.toLowerCase();
-  var qClean = qLower.replace("@", "");
-  var noPrefix = qRawId.replace(/^-100|^-/, "");
+// If no active force channels: Deliver file directly or show menu
+if (activeChannels.length === 0) {
+  if (rawStartParam) {
+    Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+    if (rawStartParam.indexOf("batch_") === 0) {
+      Bot.runCommand("/downloadBatch " + rawStartParam);
+    } else {
+      Bot.runCommand("/downloadDirect " + rawStartParam);
+    }
+  } else {
+    Bot.runCommand("/showMenu");
+  }
+  return;
+}
+
+function hasJoinRequest(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
   var withPrefix = "-100" + noPrefix;
 
-  return Bot.getProperty("user_joined_" + qRawId + "_" + uId) ||
-         Bot.getProperty("user_joined_" + qLower + "_" + uId) ||
-         Bot.getProperty("user_joined_@" + qClean + "_" + uId) ||
-         Bot.getProperty("user_joined_" + qClean + "_" + uId) ||
-         Bot.getProperty("user_joined_" + noPrefix + "_" + uId) ||
-         Bot.getProperty("user_joined_" + withPrefix + "_" + uId) ||
-         Bot.getProperty("join_req_" + qRawId + "_" + uId) ||
-         Bot.getProperty("join_req_" + qLower + "_" + uId) ||
-         Bot.getProperty("join_req_@" + qClean + "_" + uId) ||
-         Bot.getProperty("join_req_" + qClean + "_" + uId) ||
+  return Bot.getProperty("join_req_" + rId + "_" + uId) ||
+         Bot.getProperty("join_req_" + lId + "_" + uId) ||
+         Bot.getProperty("join_req_@" + cId + "_" + uId) ||
+         Bot.getProperty("join_req_" + cId + "_" + uId) ||
          Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
          Bot.getProperty("join_req_" + withPrefix + "_" + uId);
 }
 
-// Check user's channel membership status
-var allJoined = true;
-var unverifiedChannels = [];
+function markChannelJoined(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
 
-if (activeChannels.length > 0 && !isAdmin) {
-  for (var k = 0; k < activeChannels.length; k++) {
-    var ach = activeChannels[k];
-    var isJoined = isChannelJoinedOrPending(ach, user.telegramid);
+  Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + noPrefix + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + withPrefix + "_" + uId, true, "boolean");
+}
 
-    if (!isJoined) {
-      allJoined = false;
-      unverifiedChannels.push(ach);
-    }
+// Separate channels: Valid pending Join Request = VERIFIED immediately!
+var channelsToVerify = [];
+for (var a = 0; a < activeChannels.length; a++) {
+  var aCh = activeChannels[a];
+  if (hasJoinRequest(aCh.id, user.telegramid)) {
+    markChannelJoined(aCh.id, user.telegramid);
+  } else {
+    channelsToVerify.push(aCh);
   }
 }
 
-// If user is missing from any mandatory channel: show JOIN buttons directly (0 sub-commands!)
-if (activeChannels.length > 0 && !allJoined && !isAdmin) {
-  var checkParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "none");
-  if (!checkParam) checkParam = "none";
+// If all channels are satisfied by valid join requests: deliver immediately!
+if (channelsToVerify.length === 0) {
+  for (var m = 0; m < activeChannels.length; m++) {
+    markChannelJoined(activeChannels[m].id, user.telegramid);
+  }
 
-  var grid = [];
-  var currentRow = [];
+  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
 
-  for (var j = 0; j < unverifiedChannels.length; j++) {
-    var link = unverifiedChannels[j].link || ("https://t.me/" + unverifiedChannels[j].id.replace("@", ""));
-    if (link.indexOf("http") !== 0) {
-      link = "https://t.me/" + link.replace("@", "");
-    }
-    currentRow.push({
-      text: "JOIN",
-      url: link,
-      style: "primary"
+  if (rawStartParam) {
+    Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Api.sendMessage({
+      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your requested file now...",
+      parse_mode: "HTML"
     });
-
-    if (currentRow.length === 2) {
-      grid.push(currentRow);
-      currentRow = [];
+    if (rawStartParam.indexOf("batch_") === 0) {
+      Bot.runCommand("/downloadBatch " + rawStartParam);
+    } else {
+      Bot.runCommand("/downloadDirect " + rawStartParam);
     }
+  } else {
+    Api.sendMessage({
+      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
+      parse_mode: "HTML"
+    });
+    Bot.runCommand("/showMenu");
   }
-  if (currentRow.length > 0) {
-    grid.push(currentRow);
-  }
-
-  grid.push([
-    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
-  ]);
-
-  var alertMsg = "📢 <b>Join Required Channel" + (unverifiedChannels.length > 1 ? "s" : "") + "</b>\n<code>———————————————————————</code>\n\n" +
-    "You must join our mandatory channel" + (unverifiedChannels.length > 1 ? "s" : "") + " before you can access this file.\n\n" +
-    "👉 Click <b>JOIN</b> above to join, then click <b>I Have Joined - Check Membership</b> below to get your file immediately:";
-
-  Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
-    text: alertMsg,
-    parse_mode: "HTML",
-    reply_markup: { inline_keyboard: grid }
-  });
   return;
 }
 
-// User is verified or admin! Deliver file directly with NO extra sub-command chains!
-var effectiveParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "");
-if (effectiveParam && effectiveParam !== "none") {
-  Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
-  if (effectiveParam.indexOf("batch_") === 0) {
-    Bot.runCommand("/downloadBatch " + effectiveParam);
-  } else {
-    Bot.runCommand("/downloadDirect " + effectiveParam);
-  }
-} else {
-  Bot.runCommand("/showMenu");
-}
+// Live verification required for remaining channels!
+Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
+Bot.setProperty("verify_param_" + user.telegramid, rawStartParam || "none", "string");
+
+// Check first channel live via Telegram API
+var firstChannel = channelsToVerify[0];
+Api.getChatMember({
+  chat_id: firstChannel.id,
+  user_id: user.telegramid,
+  on_result: "/onCheckJoin 0",
+  on_error: "/onCheckJoin 0"
+});

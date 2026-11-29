@@ -70,27 +70,6 @@ function clearChannelJoined(chId, uId) {
   Bot.setProperty("join_req_" + withPrefix + "_" + uId, false, "boolean");
 }
 
-function isChannelJoinedOrPending(chObj, uId) {
-  var qRawId = chObj.id ? chObj.id.toString() : "";
-  var qLower = qRawId.toLowerCase();
-  var qClean = qLower.replace("@", "");
-  var noPrefix = qRawId.replace(/^-100|^-/, "");
-  var withPrefix = "-100" + noPrefix;
-
-  return Bot.getProperty("user_joined_" + qRawId + "_" + uId) ||
-         Bot.getProperty("user_joined_" + qLower + "_" + uId) ||
-         Bot.getProperty("user_joined_@" + qClean + "_" + uId) ||
-         Bot.getProperty("user_joined_" + qClean + "_" + uId) ||
-         Bot.getProperty("user_joined_" + noPrefix + "_" + uId) ||
-         Bot.getProperty("user_joined_" + withPrefix + "_" + uId) ||
-         Bot.getProperty("join_req_" + qRawId + "_" + uId) ||
-         Bot.getProperty("join_req_" + qLower + "_" + uId) ||
-         Bot.getProperty("join_req_@" + qClean + "_" + uId) ||
-         Bot.getProperty("join_req_" + qClean + "_" + uId) ||
-         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
-         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
-}
-
 var status = (options && options.result && options.result.status) ? options.result.status : "";
 var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
 var hasReq = hasJoinRequest(ch.id, user.telegramid);
@@ -116,7 +95,7 @@ else {
 var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
 var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
 
-// If user is NOT verified (neither member nor pending join request): STOP!
+// If user is NOT verified: STOP and prompt to join missing channels
 if (!isVerified) {
   Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
   if (checkParam && checkParam !== "none") {
@@ -127,10 +106,14 @@ if (!isVerified) {
   var unjoinedList = [];
   for (var k = 0; k < queue.length; k++) {
     var qCh = queue[k];
-    var qVerified = (k < index) ? true : isChannelJoinedOrPending(qCh, user.telegramid);
-    if (!qVerified || k === index) {
-      unjoinedList.push(qCh);
+    if (k < index) {
+      // Verified live earlier in this current run
+      continue;
     }
+    if (hasJoinRequest(qCh.id, user.telegramid)) {
+      continue;
+    }
+    unjoinedList.push(qCh);
   }
 
   var grid = [];

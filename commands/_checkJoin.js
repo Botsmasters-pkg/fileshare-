@@ -133,6 +133,7 @@ if (channelsToVerify.length === 0) {
 }
 
 // Queue remaining channels for live verification
+Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 
