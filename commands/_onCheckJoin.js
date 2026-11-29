@@ -204,9 +204,9 @@ if (effectiveParam && effectiveParam !== "none") {
     parse_mode: "HTML"
   });
   if (effectiveParam.indexOf("batch_") === 0) {
-    Bot.runCommand("/downloadBatch " + effectiveParam);
+    Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
   } else {
-    Bot.runCommand("/downloadDirect " + effectiveParam);
+    Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
   }
 } else {
   Api.sendMessage({

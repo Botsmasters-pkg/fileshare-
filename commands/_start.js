@@ -89,9 +89,9 @@ if (isAdmin) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
     Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
     if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam);
+      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
     } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam);
+      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
     }
   } else {
     Bot.runCommand("/showMenu");
@@ -135,9 +135,9 @@ if (activeChannels.length === 0) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
     Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
     if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam);
+      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
     } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam);
+      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
     }
   } else {
     Bot.runCommand("/showMenu");
@@ -202,9 +202,9 @@ if (channelsToVerify.length === 0) {
       parse_mode: "HTML"
     });
     if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam);
+      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
     } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam);
+      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
     }
   } else {
     Api.sendMessage({

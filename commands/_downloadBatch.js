@@ -27,7 +27,7 @@ if (!isAdmin && user) {
   }
   if (activeChannels.length > 0) {
     var token = Bot.getProperty("live_verified_" + user.telegramid);
-    var isRecentlyVerified = (token === "verified");
+    var isRecentlyVerified = (options && options.verified === true) || (token === "verified");
     if (!isRecentlyVerified) {
       Api.sendMessage({
         chat_id: user.telegramid,
