@@ -25,10 +25,12 @@ if (currentBotId && (currentBotId != 1793554159 || savedBotId !== currentBotId))
   }
 }
 
-// Always query Telegram API using this bot instance's own token
-Api.getMe({
-  on_result: "/onGetBotUsername"
-});
+// Query Telegram API for Bot Username only if not already cached
+if (!currentCachedUser || currentCachedUser === "null") {
+  Api.getMe({
+    on_result: "/onGetBotUsername"
+  });
+}
 
 // Save user to allBotUsers safely capped
 var allUsers = Bot.getProperty("allBotUsers", []);

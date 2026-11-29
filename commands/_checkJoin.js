@@ -48,6 +48,7 @@ if (!checkParam || checkParam === "none") {
 }
 
 Bot.setProperty("verify_mode_" + user.telegramid, isAuto ? "auto" : "manual", "string");
+Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 
 var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
@@ -84,14 +85,21 @@ if (activeChannels.length === 0) {
   return;
 }
 
-// Queue all active channels to verify live via Api.getChatMember
-Bot.setProperty("verify_queue_" + user.telegramid, activeChannels, "json");
-Bot.setProperty("verify_unjoined_" + user.telegramid, [], "json");
+// Session ID prevents old/stale callbacks from interfering
+var sessionId = Date.now();
+Bot.setProperty("verify_session_" + user.telegramid, sessionId, "integer");
+Bot.setProperty("verify_total_" + user.telegramid, activeChannels.length, "integer");
+Bot.setProperty("verify_channels_" + user.telegramid, activeChannels, "json");
+Bot.setProperty("v_handled_" + sessionId + "_" + user.telegramid, false, "boolean");
 
-var firstChannel = activeChannels[0];
-Api.getChatMember({
-  chat_id: firstChannel.id,
-  user_id: user.telegramid,
-  on_result: "/onCheckJoin 0 " + checkParam,
-  on_error: "/onCheckJoin 0 " + checkParam
-});
+// Fire parallel getChatMember checks for ALL channels directly (NO recursive chaining!)
+// Command depth stays at 1 for all callbacks, avoiding Bots.Business sub-command depth limits!
+for (var c = 0; c < activeChannels.length; c++) {
+  var currentChannel = activeChannels[c];
+  Api.getChatMember({
+    chat_id: currentChannel.id,
+    user_id: user.telegramid,
+    on_result: "/onCheckJoin " + c + " " + sessionId,
+    on_error: "/onCheckJoin " + c + " " + sessionId
+  });
+}
