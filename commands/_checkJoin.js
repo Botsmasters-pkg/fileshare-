@@ -69,6 +69,7 @@ var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
 var activeChannels = [];
 var seenIds = {};
+var channelsModified = false;
 
 for (var i = 0; i < forceChannels.length; i++) {
   var ch = forceChannels[i];
@@ -81,12 +82,17 @@ for (var i = 0; i < forceChannels.length; i++) {
   if (!ch.expired) {
     if (ch.expiryTime > 0 && now >= ch.expiryTime) {
       ch.expired = true;
+      channelsModified = true;
     } else {
       activeChannels.push(ch);
     }
   }
 }
-Bot.setProperty("forceChannels", forceChannels, "json");
+if (channelsModified) {
+  try {
+    Bot.setProperty("forceChannels", forceChannels, "json");
+  } catch (e) {}
+}
 
 // Separate channels: Join Request Pending = VERIFIED immediately!
 var channelsToVerify = [];

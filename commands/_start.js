@@ -31,19 +31,23 @@ if (!currentCachedUser || currentCachedUser === "null") {
   }
 }
 
-// Save user to allBotUsers safely capped
-var allUsers = Bot.getProperty("allBotUsers", []);
-if (!Array.isArray(allUsers)) { allUsers = []; }
-if (allUsers.indexOf(user.telegramid) === -1) {
-  allUsers.push(user.telegramid);
-  if (allUsers.length > 500) {
-    allUsers = allUsers.slice(-500);
-  }
+// High Concurrency User Tracking (avoids lock contention on shared arrays)
+var isUserRecorded = Bot.getProperty("user_seen_" + user.telegramid);
+if (!isUserRecorded) {
   try {
-    Bot.setProperty("allBotUsers", allUsers, "json");
+    Bot.setProperty("user_seen_" + user.telegramid, true, "boolean");
+    var allUsers = Bot.getProperty("allBotUsers", []);
+    if (!Array.isArray(allUsers)) { allUsers = []; }
+    if (allUsers.indexOf(user.telegramid) === -1) {
+      allUsers.push(user.telegramid);
+      if (allUsers.length > 500) {
+        allUsers = allUsers.slice(-500);
+      }
+      Bot.setProperty("allBotUsers", allUsers, "json");
+      var totalUsers = (Bot.getProperty("total_users_count", 0) || 0) + 1;
+      Bot.setProperty("total_users_count", totalUsers, "integer");
+    }
   } catch (e) { }
-  var totalUsers = (Bot.getProperty("total_users_count", 0) || 0) + 1;
-  Bot.setProperty("total_users_count", totalUsers, "integer");
 }
 
 // Full Name & Username Auto-Detection
@@ -52,17 +56,20 @@ var uLast = user.last_name || "";
 var uFull = (uFirst + (uLast ? (" " + uLast) : "")).trim() || "User";
 var uHandle = user.username ? ("@" + user.username) : "";
 
-// Save comprehensive user info
-try {
-  Bot.setProperty("userInfo_" + user.telegramid, {
-    id: user.telegramid,
-    first_name: uFirst,
-    last_name: uLast,
-    full_name: uFull,
-    username: uHandle,
-    joined_at: new Date().toISOString()
-  }, "json");
-} catch (e) { }
+// Save comprehensive user info only when new or updated
+var existingInfo = Bot.getProperty("userInfo_" + user.telegramid);
+if (!existingInfo || existingInfo.first_name !== uFirst || existingInfo.username !== uHandle) {
+  try {
+    Bot.setProperty("userInfo_" + user.telegramid, {
+      id: user.telegramid,
+      first_name: uFirst,
+      last_name: uLast,
+      full_name: uFull,
+      username: uHandle,
+      joined_at: (existingInfo && existingInfo.joined_at) ? existingInfo.joined_at : new Date().toISOString()
+    }, "json");
+  } catch (e) { }
+}
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
@@ -97,6 +104,7 @@ var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
 var activeChannels = [];
 var seenIds = {};
+var channelsModified = false;
 
 for (var i = 0; i < forceChannels.length; i++) {
   var ch = forceChannels[i];
@@ -109,12 +117,17 @@ for (var i = 0; i < forceChannels.length; i++) {
   if (!ch.expired) {
     if (ch.expiryTime > 0 && now >= ch.expiryTime) {
       ch.expired = true;
+      channelsModified = true;
     } else {
       activeChannels.push(ch);
     }
   }
 }
-Bot.setProperty("forceChannels", forceChannels, "json");
+if (channelsModified) {
+  try {
+    Bot.setProperty("forceChannels", forceChannels, "json");
+  } catch (e) {}
+}
 
 // If no active force channels: Deliver file directly or show menu
 if (activeChannels.length === 0) {
