@@ -96,6 +96,27 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 Bot.setProperty("forceChannels", forceChannels, "json");
 
+function isChannelJoinedOrPending(chObj, uId) {
+  var qRawId = chObj.id ? chObj.id.toString() : "";
+  var qLower = qRawId.toLowerCase();
+  var qClean = qLower.replace("@", "");
+  var noPrefix = qRawId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
+  return Bot.getProperty("user_joined_" + qRawId + "_" + uId) ||
+         Bot.getProperty("user_joined_" + qLower + "_" + uId) ||
+         Bot.getProperty("user_joined_@" + qClean + "_" + uId) ||
+         Bot.getProperty("user_joined_" + qClean + "_" + uId) ||
+         Bot.getProperty("user_joined_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("user_joined_" + withPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + qRawId + "_" + uId) ||
+         Bot.getProperty("join_req_" + qLower + "_" + uId) ||
+         Bot.getProperty("join_req_@" + qClean + "_" + uId) ||
+         Bot.getProperty("join_req_" + qClean + "_" + uId) ||
+         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
+}
+
 // Check user's channel membership status
 var allJoined = true;
 var unverifiedChannels = [];
@@ -103,18 +124,7 @@ var unverifiedChannels = [];
 if (activeChannels.length > 0 && !isAdmin) {
   for (var k = 0; k < activeChannels.length; k++) {
     var ach = activeChannels[k];
-    var rawId = ach.id ? ach.id.toString() : "";
-    var lowerId = rawId.toLowerCase();
-    var cleanId = lowerId.replace("@", "");
-
-    var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid) ||
-      Bot.getProperty("join_req_" + rawId + "_" + user.telegramid) ||
-      Bot.getProperty("join_req_" + lowerId + "_" + user.telegramid) ||
-      Bot.getProperty("join_req_@" + cleanId + "_" + user.telegramid) ||
-      Bot.getProperty("join_req_" + cleanId + "_" + user.telegramid);
+    var isJoined = isChannelJoinedOrPending(ach, user.telegramid);
 
     if (!isJoined) {
       allJoined = false;

@@ -11,18 +11,39 @@
 CMD*/
 
 if (request && request.chat_join_request) {
-  var cId = request.chat_join_request.chat.id.toString();
-  var uId = request.chat_join_request.from.id.toString();
-  var lId = cId.toLowerCase();
-  var cleanId = lId.replace("@", "");
-  Bot.setProperty("join_req_" + cId + "_" + uId, true, "boolean");
-  Bot.setProperty("join_req_" + lId + "_" + uId, true, "boolean");
-  Bot.setProperty("join_req_@" + cleanId + "_" + uId, true, "boolean");
-  Bot.setProperty("join_req_" + cleanId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_@" + cleanId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + cleanId + "_" + uId, true, "boolean");
+  var chatObj = request.chat_join_request.chat;
+  var fromObj = request.chat_join_request.from;
+  var cId = (chatObj && chatObj.id) ? chatObj.id.toString() : "";
+  var uId = (fromObj && fromObj.id) ? fromObj.id.toString() : "";
+
+  if (cId && uId) {
+    var lId = cId.toLowerCase();
+    var cleanId = lId.replace("@", "");
+    var noPrefix = cId.replace(/^-100|^-/, "");
+    var withPrefix = "-100" + noPrefix;
+
+    Bot.setProperty("join_req_" + cId + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_" + lId + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_@" + cleanId + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_" + cleanId + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_" + noPrefix + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_" + withPrefix + "_" + uId, true, "boolean");
+
+    Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+    Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+    Bot.setProperty("user_joined_@" + cleanId + "_" + uId, true, "boolean");
+    Bot.setProperty("user_joined_" + cleanId + "_" + uId, true, "boolean");
+    Bot.setProperty("user_joined_" + noPrefix + "_" + uId, true, "boolean");
+    Bot.setProperty("user_joined_" + withPrefix + "_" + uId, true, "boolean");
+
+    if (chatObj.username) {
+      var uName = chatObj.username.toLowerCase().replace("@", "");
+      Bot.setProperty("join_req_@" + uName + "_" + uId, true, "boolean");
+      Bot.setProperty("join_req_" + uName + "_" + uId, true, "boolean");
+      Bot.setProperty("user_joined_@" + uName + "_" + uId, true, "boolean");
+      Bot.setProperty("user_joined_" + uName + "_" + uId, true, "boolean");
+    }
+  }
   return;
 }
 
@@ -37,21 +58,44 @@ if (request && request.chat_member) {
     var rId = cChatId;
     var lId = rId.toLowerCase();
     var cleanId = lId.replace("@", "");
+    var noPrefix = rId.replace(/^-100|^-/, "");
+    var withPrefix = "-100" + noPrefix;
 
     if (newStatus === "left" || newStatus === "kicked") {
       Bot.setProperty("user_joined_" + rId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("user_joined_" + lId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("user_joined_@" + cleanId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("user_joined_" + cleanId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("user_joined_" + noPrefix + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("user_joined_" + withPrefix + "_" + uTargetId, false, "boolean");
+
       Bot.setProperty("join_req_" + rId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("join_req_" + lId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("join_req_@" + cleanId + "_" + uTargetId, false, "boolean");
       Bot.setProperty("join_req_" + cleanId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_" + noPrefix + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_" + withPrefix + "_" + uTargetId, false, "boolean");
+
+      if (cMember.chat && cMember.chat.username) {
+        var uName = cMember.chat.username.toLowerCase().replace("@", "");
+        Bot.setProperty("user_joined_@" + uName + "_" + uTargetId, false, "boolean");
+        Bot.setProperty("user_joined_" + uName + "_" + uTargetId, false, "boolean");
+        Bot.setProperty("join_req_@" + uName + "_" + uTargetId, false, "boolean");
+        Bot.setProperty("join_req_" + uName + "_" + uTargetId, false, "boolean");
+      }
     } else if (newStatus === "member" || newStatus === "administrator" || newStatus === "creator") {
       Bot.setProperty("user_joined_" + rId + "_" + uTargetId, true, "boolean");
       Bot.setProperty("user_joined_" + lId + "_" + uTargetId, true, "boolean");
       Bot.setProperty("user_joined_@" + cleanId + "_" + uTargetId, true, "boolean");
       Bot.setProperty("user_joined_" + cleanId + "_" + uTargetId, true, "boolean");
+      Bot.setProperty("user_joined_" + noPrefix + "_" + uTargetId, true, "boolean");
+      Bot.setProperty("user_joined_" + withPrefix + "_" + uTargetId, true, "boolean");
+
+      if (cMember.chat && cMember.chat.username) {
+        var uName = cMember.chat.username.toLowerCase().replace("@", "");
+        Bot.setProperty("user_joined_@" + uName + "_" + uTargetId, true, "boolean");
+        Bot.setProperty("user_joined_" + uName + "_" + uTargetId, true, "boolean");
+      }
     }
   }
   return;

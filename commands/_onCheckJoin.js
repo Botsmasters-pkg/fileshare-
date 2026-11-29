@@ -18,74 +18,117 @@ var ch = queue[index];
 
 if (!ch) return;
 
+function hasJoinRequest(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
+  return Bot.getProperty("join_req_" + rId + "_" + uId) ||
+         Bot.getProperty("join_req_" + lId + "_" + uId) ||
+         Bot.getProperty("join_req_@" + cId + "_" + uId) ||
+         Bot.getProperty("join_req_" + cId + "_" + uId) ||
+         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
+}
+
 function markChannelJoined(chId, uId) {
   var rId = chId ? chId.toString() : "";
   var lId = rId.toLowerCase();
   var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
   Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
   Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
   Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
   Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + noPrefix + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + withPrefix + "_" + uId, true, "boolean");
 }
 
 function clearChannelJoined(chId, uId) {
   var rId = chId ? chId.toString() : "";
   var lId = rId.toLowerCase();
   var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
   Bot.setProperty("user_joined_" + rId + "_" + uId, false, "boolean");
   Bot.setProperty("user_joined_" + lId + "_" + uId, false, "boolean");
   Bot.setProperty("user_joined_@" + cId + "_" + uId, false, "boolean");
   Bot.setProperty("user_joined_" + cId + "_" + uId, false, "boolean");
+  Bot.setProperty("user_joined_" + noPrefix + "_" + uId, false, "boolean");
+  Bot.setProperty("user_joined_" + withPrefix + "_" + uId, false, "boolean");
+
   Bot.setProperty("join_req_" + rId + "_" + uId, false, "boolean");
   Bot.setProperty("join_req_" + lId + "_" + uId, false, "boolean");
   Bot.setProperty("join_req_@" + cId + "_" + uId, false, "boolean");
   Bot.setProperty("join_req_" + cId + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_" + noPrefix + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_" + withPrefix + "_" + uId, false, "boolean");
+}
+
+function isChannelJoinedOrPending(chObj, uId) {
+  var qRawId = chObj.id ? chObj.id.toString() : "";
+  var qLower = qRawId.toLowerCase();
+  var qClean = qLower.replace("@", "");
+  var noPrefix = qRawId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
+  return Bot.getProperty("user_joined_" + qRawId + "_" + uId) ||
+         Bot.getProperty("user_joined_" + qLower + "_" + uId) ||
+         Bot.getProperty("user_joined_@" + qClean + "_" + uId) ||
+         Bot.getProperty("user_joined_" + qClean + "_" + uId) ||
+         Bot.getProperty("user_joined_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("user_joined_" + withPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + qRawId + "_" + uId) ||
+         Bot.getProperty("join_req_" + qLower + "_" + uId) ||
+         Bot.getProperty("join_req_@" + qClean + "_" + uId) ||
+         Bot.getProperty("join_req_" + qClean + "_" + uId) ||
+         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
 }
 
 var status = (options && options.result && options.result.status) ? options.result.status : "";
 var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
+var hasReq = hasJoinRequest(ch.id, user.telegramid);
 
-if (ch.type === "request") {
-  var rId = ch.id ? ch.id.toString() : "";
-  var hasReq = Bot.getProperty("join_req_" + rId + "_" + user.telegramid);
-  if (isMember || (hasReq && status !== "kicked")) {
-    markChannelJoined(ch.id, user.telegramid);
-  } else {
-    isMember = false;
-    clearChannelJoined(ch.id, user.telegramid);
-  }
-} else {
-  if (isMember) {
-    markChannelJoined(ch.id, user.telegramid);
-  } else {
-    clearChannelJoined(ch.id, user.telegramid);
-  }
+var isVerified = false;
+
+// 1. Already a full member:
+if (isMember) {
+  isVerified = true;
+  markChannelJoined(ch.id, user.telegramid);
+}
+// 2. Pending Join Request: VERIFIED! (No admin approval required)
+else if (hasReq && status !== "kicked") {
+  isVerified = true;
+  markChannelJoined(ch.id, user.telegramid);
+}
+// 3. Not a member and no pending join request:
+else {
+  isVerified = false;
+  clearChannelJoined(ch.id, user.telegramid);
 }
 
 var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
 var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
 
-// If user is NOT a member of this channel: STOP! Show remaining unjoined channels immediately!
-if (!isMember) {
+// If user is NOT verified (neither member nor pending join request): STOP!
+if (!isVerified) {
   Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
   if (checkParam && checkParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
   }
 
-  // Find all remaining unjoined channels
+  // Find all remaining unjoined/unrequested channels
   var unjoinedList = [];
   for (var k = 0; k < queue.length; k++) {
     var qCh = queue[k];
-    var qRawId = qCh.id ? qCh.id.toString() : "";
-    var qLower = qRawId.toLowerCase();
-    var qClean = qLower.replace("@", "");
-    var qJoined = (k < index) ? true : (
-      Bot.getProperty("user_joined_" + qRawId + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_" + qLower + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_@" + qClean + "_" + user.telegramid) ||
-      Bot.getProperty("user_joined_" + qClean + "_" + user.telegramid)
-    );
-    if (!qJoined || k === index) {
+    var qVerified = (k < index) ? true : isChannelJoinedOrPending(qCh, user.telegramid);
+    if (!qVerified || k === index) {
       unjoinedList.push(qCh);
     }
   }
