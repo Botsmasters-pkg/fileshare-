@@ -97,10 +97,11 @@ if (activeChannels.length > 0 && !isAdmin) {
   return;
 }
 
-// User is verified or admin! If file parameter present, deliver directly with NO interruption!
+// User is admin or no force channels are active! If file parameter present, deliver directly:
 var effectiveParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
   if (effectiveParam.indexOf("batch_") === 0) {
     Bot.runCommand("/downloadBatch " + effectiveParam);
   } else {

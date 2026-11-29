@@ -94,6 +94,9 @@ if (nextIndex < queue.length) {
       markChannelJoined(queue[q].id, user.telegramid);
     }
 
+    // Issue a 60-second one-time live verification token for file delivery
+    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+
     var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
     if (effectiveParam && effectiveParam !== "none") {
       Bot.setProperty("pending_file_" + user.telegramid, "", "string");
@@ -118,7 +121,12 @@ if (nextIndex < queue.length) {
       Bot.runCommand("/showMenu");
     }
   } else {
-    // 🔴 Missing or Left channels!
+    // 🔴 Missing or Left channels: revoke any token and block file delivery!
+    Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
+    if (checkParam && checkParam !== "none") {
+      Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
+    }
+
     var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
     var titleMsg = "";
     if (mode === "manual") {

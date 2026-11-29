@@ -12,7 +12,13 @@ CMD*/
 
 if (!user) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+
 if (params && params.trim() !== "" && params.trim() !== "none") {
+  if (!isAdmin) {
+    Bot.runCommand("/start " + params.trim());
+    return;
+  }
   if (params.trim().indexOf("batch_") === 0) {
     Bot.runCommand("/downloadBatch " + params.trim());
   } else {
@@ -20,14 +26,6 @@ if (params && params.trim() !== "" && params.trim() !== "none") {
   }
   return;
 }
-
-// Reset any lingering batch or upload edit states when entering menu
-Bot.setProperty("user_batch_state_" + user.telegramid, "", "string");
-Bot.setProperty("batch_temp_" + user.telegramid, [], "json");
-Bot.setProperty("user_batch_caption_state_" + user.telegramid, "", "string");
-Bot.setProperty("user_caption_state_" + user.telegramid, "", "string");
-
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
 // Primary Keyboard reserved for Admin only; Normal users have no upload/menu buttons
 var userMarkup;

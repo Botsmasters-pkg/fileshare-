@@ -26,20 +26,14 @@ if (!isAdmin && user) {
     }
   }
   if (activeChannels.length > 0) {
-    for (var k = 0; k < activeChannels.length; k++) {
-      var ach = activeChannels[k];
-      var rawId = ach.id ? ach.id.toString() : "";
-      var lowerId = rawId.toLowerCase();
-      var cleanId = lowerId.replace("@", "");
-      var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
-        Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
-        Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
-        Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid);
-      if (!isJoined) {
-        Bot.runCommand("/start " + params.trim());
-        return;
-      }
+    var liveVerifiedAt = Bot.getProperty("live_verified_" + user.telegramid, 0);
+    var isRecentlyVerified = liveVerifiedAt && (nowTime - liveVerifiedAt < 60000);
+    if (!isRecentlyVerified) {
+      Bot.runCommand("/start " + params.trim());
+      return;
     }
+    // Consume one-time live verification token
+    Bot.setProperty("live_verified_" + user.telegramid, 0, "integer");
   }
 }
 
@@ -215,7 +209,11 @@ for (var i = 0; i < batchObj.fileIds.length; i++) {
       Api.sendPhoto({ chat_id: user.telegramid, photo: targetFileId, caption: caption, parse_mode: "HTML" });
     } else if (targetFileType === "video") {
       Api.sendVideo({ chat_id: user.telegramid, video: targetFileId, caption: caption, parse_mode: "HTML" });
-    } else if (targetFileType === "audio" || targetFileType === "voice") {
+    } else if (targetFileType === "animation" || targetFileType === "gif") {
+      Api.sendAnimation({ chat_id: user.telegramid, animation: targetFileId, caption: caption, parse_mode: "HTML" });
+    } else if (targetFileType === "voice") {
+      Api.sendVoice({ chat_id: user.telegramid, voice: targetFileId, caption: caption, parse_mode: "HTML" });
+    } else if (targetFileType === "audio") {
       Api.sendAudio({ chat_id: user.telegramid, audio: targetFileId, caption: caption, parse_mode: "HTML" });
     } else {
       Api.sendDocument({ chat_id: user.telegramid, document: targetFileId, caption: caption, parse_mode: "HTML" });
@@ -231,7 +229,11 @@ for (var i = 0; i < batchObj.fileIds.length; i++) {
           Api.sendPhoto({ chat_id: user.telegramid, photo: targetFileId, caption: plainCaption });
         } else if (targetFileType === "video") {
           Api.sendVideo({ chat_id: user.telegramid, video: targetFileId, caption: plainCaption });
-        } else if (targetFileType === "audio" || targetFileType === "voice") {
+        } else if (targetFileType === "animation" || targetFileType === "gif") {
+          Api.sendAnimation({ chat_id: user.telegramid, animation: targetFileId, caption: plainCaption });
+        } else if (targetFileType === "voice") {
+          Api.sendVoice({ chat_id: user.telegramid, voice: targetFileId, caption: plainCaption });
+        } else if (targetFileType === "audio") {
           Api.sendAudio({ chat_id: user.telegramid, audio: targetFileId, caption: plainCaption });
         } else {
           Api.sendDocument({ chat_id: user.telegramid, document: targetFileId, caption: plainCaption });

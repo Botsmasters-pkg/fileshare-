@@ -72,6 +72,7 @@ if (activeChannels.length === 0) {
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
     if (effectiveParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + effectiveParam);
     } else {
