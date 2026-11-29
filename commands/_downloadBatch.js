@@ -103,7 +103,7 @@ function balanceTelegramHtml(html, isMedia) {
 var batchId = params.trim();
 var batchObj = Bot.getProperty("batch_" + batchId);
 
-var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+var chatId = user.telegramid;
 
 if (!batchObj || !batchObj.fileIds || batchObj.fileIds.length === 0) {
   Api.sendMessage({

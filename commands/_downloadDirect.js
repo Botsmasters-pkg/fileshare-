@@ -107,6 +107,20 @@ if (!file) {
   var fil = targetId.slice(10, 40);
   file = Bot.getProperty(id + "" + fil) || Bot.getProperty(targetId);
 }
+if (!file && user) {
+  file = Bot.getProperty(user.telegramid + "" + targetId);
+}
+if (!file) {
+  // If targetId is a unique token and not found in database, notify user immediately
+  if (targetId.indexOf("BQADAQAD") === 0 || targetId.length < 50) {
+    Api.sendMessage({
+      chat_id: user.telegramid,
+      text: "⚠️ <b>File not found or link has expired.</b>\n<code>———————————————————————</code>\n\nPlease check the link or contact the owner.",
+      parse_mode: "HTML"
+    });
+    return;
+  }
+}
 
 // targetFileId is either from database record or targetId directly (Telegram File ID)
 var targetFileId = (file && (file.fileId || file.file_id)) ? (file.fileId || file.file_id) : targetId;

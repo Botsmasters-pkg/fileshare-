@@ -196,6 +196,11 @@ if (channelsToVerify.length === 0) {
 
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Api.sendMessage({
+      chat_id: user.telegramid,
+      text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your file now...",
+      parse_mode: "HTML"
+    });
     if (rawStartParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
     } else {
@@ -203,7 +208,7 @@ if (channelsToVerify.length === 0) {
     }
   } else {
     Api.sendMessage({
-      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      chat_id: user.telegramid,
       text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
       parse_mode: "HTML"
     });

@@ -93,7 +93,7 @@ else {
 }
 
 var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
-var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+var targetChatId = user.telegramid;
 
 // If user is NOT verified: STOP and prompt to join missing channels
 if (!isVerified) {
@@ -168,10 +168,11 @@ while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex].id, user.tele
 }
 
 if (nextIndex < queue.length) {
-  // Break execution chain every 3 API checks to avoid "Too many sub commands" (max depth 4)
+  // Break execution chain at index 3 with run_after: 1 to reset subcommand depth (avoids 'Too many sub commands')
   if (nextIndex >= 3 && nextIndex % 3 === 0) {
     Bot.run({
-      command: "/checkJoinResume " + nextIndex
+      command: "/checkJoinResume " + nextIndex,
+      run_after: 1
     });
     return;
   }
@@ -197,6 +198,11 @@ Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your file now...",
+    parse_mode: "HTML"
+  });
   if (effectiveParam.indexOf("batch_") === 0) {
     Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
   } else {

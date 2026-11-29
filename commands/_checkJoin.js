@@ -24,7 +24,8 @@ if (request && request.data) {
 if (request && request.id) {
   try {
     Api.answerCallbackQuery({
-      callback_query_id: request.id
+      callback_query_id: request.id,
+      text: "Checking membership..."
     });
   } catch (e) {}
 }
@@ -117,6 +118,11 @@ if (channelsToVerify.length === 0) {
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    Api.sendMessage({
+      chat_id: user.telegramid,
+      text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your file now...",
+      parse_mode: "HTML"
+    });
     if (effectiveParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
     } else {
@@ -124,7 +130,7 @@ if (channelsToVerify.length === 0) {
     }
   } else {
     Api.sendMessage({
-      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      chat_id: user.telegramid,
       text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
       parse_mode: "HTML"
     });
