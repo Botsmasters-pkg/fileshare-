@@ -12,6 +12,37 @@ CMD*/
 
 if (!params) return;
 
+var isAdmin = (user && ((user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin));
+if (!isAdmin && user) {
+  var forceChannels = Bot.getProperty("forceChannels", []);
+  var nowTime = Date.now();
+  var activeChannels = [];
+  for (var fc = 0; fc < forceChannels.length; fc++) {
+    var fch = forceChannels[fc];
+    if (fch.enabled === false) continue;
+    if (!fch.id || fch.id.indexOf("/fc") !== -1 || (fch.link && fch.link.indexOf("/fc") !== -1)) continue;
+    if (!fch.expired && (fch.expiryTime <= 0 || nowTime < fch.expiryTime)) {
+      activeChannels.push(fch);
+    }
+  }
+  if (activeChannels.length > 0) {
+    for (var k = 0; k < activeChannels.length; k++) {
+      var ach = activeChannels[k];
+      var rawId = ach.id ? ach.id.toString() : "";
+      var lowerId = rawId.toLowerCase();
+      var cleanId = lowerId.replace("@", "");
+      var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
+        Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
+        Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
+        Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid);
+      if (!isJoined) {
+        Bot.runCommand("/start " + params.trim());
+        return;
+      }
+    }
+  }
+}
+
 function escapeHtml(str) {
   if (!str) return "";
   return str.toString()

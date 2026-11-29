@@ -40,7 +40,7 @@ if (allUsers.indexOf(user.telegramid) === -1) {
   }
   try {
     Bot.setProperty("allBotUsers", allUsers, "json");
-  } catch (e) {}
+  } catch (e) { }
   var totalUsers = (Bot.getProperty("total_users_count", 0) || 0) + 1;
   Bot.setProperty("total_users_count", totalUsers, "integer");
 }
@@ -61,7 +61,7 @@ try {
     username: uHandle,
     joined_at: new Date().toISOString()
   }, "json");
-} catch (e) {}
+} catch (e) { }
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
@@ -89,75 +89,11 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 Bot.setProperty("forceChannels", forceChannels, "json");
 
-// Check if user has already verified/joined all active force channels
-var allJoined = true;
-var unverifiedChannels = [];
-
-for (var k = 0; k < activeChannels.length; k++) {
-  var ach = activeChannels[k];
-  var rawId = ach.id ? ach.id.toString() : "";
-  var lowerId = rawId.toLowerCase();
-  var cleanId = lowerId.replace("@", "");
-
-  var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
-                 Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
-                 Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
-                 Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid) ||
-                 Bot.getProperty("join_req_" + rawId + "_" + user.telegramid) ||
-                 Bot.getProperty("join_req_" + lowerId + "_" + user.telegramid) ||
-                 Bot.getProperty("join_req_@" + cleanId + "_" + user.telegramid) ||
-                 Bot.getProperty("join_req_" + cleanId + "_" + user.telegramid);
-
-  if (!isJoined) {
-    allJoined = false;
-    unverifiedChannels.push(ach);
-  }
-}
-
-// Enforce Channel subscription ONLY if not all channels are joined and not admin
-if (activeChannels.length > 0 && !allJoined && !isAdmin) {
+// If not admin and active channels exist -> MUST verify live via Telegram API!
+if (activeChannels.length > 0 && !isAdmin) {
   var checkParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "none");
   if (!checkParam) checkParam = "none";
-
-  // Build strictly 2x2 Grid with buttons named "JOIN" for unverified channels
-  var grid = [];
-  var currentRow = [];
-
-  for (var j = 0; j < unverifiedChannels.length; j++) {
-    var link = unverifiedChannels[j].link || ("https://t.me/" + unverifiedChannels[j].id.replace("@", ""));
-    if (link.indexOf("http") !== 0) {
-      link = "https://t.me/" + link.replace("@", "");
-    }
-    currentRow.push({
-      text: "JOIN",
-      url: link,
-      style: "primary"
-    });
-
-    if (currentRow.length === 2) {
-      grid.push(currentRow);
-      currentRow = [];
-    }
-  }
-  if (currentRow.length > 0) {
-    grid.push(currentRow);
-  }
-
-  // Add the Check Membership button below the 2x2 grid
-  grid.push([
-    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
-  ]);
-
-  var alertMsg = "📢 <b>Join Required Channel" + (unverifiedChannels.length > 1 ? "s" : "") + "</b>\n<code>———————————————————————</code>\n\n" +
-    "You must join our mandatory channel" + (unverifiedChannels.length > 1 ? "s" : "") + " before you can access this file.\n\n" +
-    "👉 Click <b>JOIN</b> above to join, then click <b>I Have Joined - Check Membership</b> below to get your file immediately:";
-
-  Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-    text: alertMsg,
-    parse_mode: "HTML",
-    reply_markup: { inline_keyboard: grid }
-  });
+  Bot.runCommand("/checkJoin auto " + checkParam);
   return;
 }
 

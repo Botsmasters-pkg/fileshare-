@@ -19,23 +19,56 @@ var checkParam = parts.slice(1).join(" ") || "none";
 var queue = Bot.getProperty("verify_queue_" + user.telegramid, []);
 var ch = queue[index];
 
+function markChannelJoined(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+}
+
+function clearChannelJoined(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  Bot.setProperty("user_joined_" + rId + "_" + uId, false, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, false, "boolean");
+  Bot.setProperty("user_joined_@" + cId + "_" + uId, false, "boolean");
+  Bot.setProperty("user_joined_" + cId + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_" + rId + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_" + lId + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_@" + cId + "_" + uId, false, "boolean");
+  Bot.setProperty("join_req_" + cId + "_" + uId, false, "boolean");
+}
+
 if (ch) {
-  var status = (options && options.result) ? options.result.status : "";
-  var isMember = (status === "member" || status === "administrator" || status === "creator");
+  var status = (options && options.result && options.result.status) ? options.result.status : "";
+  var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
 
   if (ch.type === "request") {
-    // 📩 Private Join Request Channel:
-    // Once user submits request, verification is SUCCESSFUL!
-    Bot.setProperty("join_req_" + ch.id + "_" + user.telegramid, true, "boolean");
-    Bot.setProperty("user_joined_" + ch.id + "_" + user.telegramid, true, "boolean");
-  } else if (isMember) {
-    // Public or Regular Private channel: membership confirmed!
-    Bot.setProperty("user_joined_" + ch.id + "_" + user.telegramid, true, "boolean");
+    var rId = ch.id ? ch.id.toString() : "";
+    var hasReq = Bot.getProperty("join_req_" + rId + "_" + user.telegramid);
+    if (isMember) {
+      markChannelJoined(ch.id, user.telegramid);
+    } else if (hasReq && status !== "kicked") {
+      markChannelJoined(ch.id, user.telegramid);
+    } else {
+      clearChannelJoined(ch.id, user.telegramid);
+      var unjoined = Bot.getProperty("verify_unjoined_" + user.telegramid, []);
+      unjoined.push(ch);
+      Bot.setProperty("verify_unjoined_" + user.telegramid, unjoined, "json");
+    }
   } else {
-    // Public or Regular Private channel not joined: add to unjoined list
-    var unjoined = Bot.getProperty("verify_unjoined_" + user.telegramid, []);
-    unjoined.push(ch);
-    Bot.setProperty("verify_unjoined_" + user.telegramid, unjoined, "json");
+    if (isMember) {
+      markChannelJoined(ch.id, user.telegramid);
+    } else {
+      clearChannelJoined(ch.id, user.telegramid);
+      var unjoined = Bot.getProperty("verify_unjoined_" + user.telegramid, []);
+      unjoined.push(ch);
+      Bot.setProperty("verify_unjoined_" + user.telegramid, unjoined, "json");
+    }
   }
 }
 
@@ -53,45 +86,50 @@ if (nextIndex < queue.length) {
 } else {
   // All channels checked!
   var finalUnjoined = Bot.getProperty("verify_unjoined_" + user.telegramid, []);
+  var mode = Bot.getProperty("verify_mode_" + user.telegramid, "manual");
 
   if (finalUnjoined.length === 0) {
-    // 🟢 All Channels Verified Successfully! Mark all joined permanently
+    // 🟢 All Channels Verified Live!
     for (var q = 0; q < queue.length; q++) {
-      var qId = queue[q].id ? queue[q].id.toString() : "";
-      var qLower = qId.toLowerCase();
-      var qClean = qLower.replace("@", "");
-      Bot.setProperty("user_joined_" + qId + "_" + user.telegramid, true, "boolean");
-      Bot.setProperty("user_joined_" + qLower + "_" + user.telegramid, true, "boolean");
-      Bot.setProperty("user_joined_@" + qClean + "_" + user.telegramid, true, "boolean");
-      Bot.setProperty("user_joined_" + qClean + "_" + user.telegramid, true, "boolean");
+      markChannelJoined(queue[q].id, user.telegramid);
     }
-
-    var successMsg = "🟢 <b>All Channels Verified Successfully!</b>\n" +
-      "<code>———————————————————————</code>\n\n" +
-      "Delivering your requested file now...";
-
-    Api.sendMessage({
-      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-      text: successMsg,
-      parse_mode: "HTML"
-    });
 
     var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
     if (effectiveParam && effectiveParam !== "none") {
       Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+      Api.sendMessage({
+        chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+        text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your requested file now...",
+        parse_mode: "HTML"
+      });
       if (effectiveParam.indexOf("batch_") === 0) {
         Bot.runCommand("/downloadBatch " + effectiveParam);
       } else {
         Bot.runCommand("/downloadDirect " + effectiveParam);
       }
     } else {
+      if (mode === "manual") {
+        Api.sendMessage({
+          chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+          text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
+          parse_mode: "HTML"
+        });
+      }
       Bot.runCommand("/showMenu");
     }
   } else {
-    // Show remaining unjoined channels only!
-    var msg = "📢 <b>Join Required Channel" + (finalUnjoined.length > 1 ? "s" : "") + "</b>\n" +
-      "<code>———————————————————————</code>\n\n" +
-      "You must join the following required channel" + (finalUnjoined.length > 1 ? "s" : "") + " before you can access the bot:\n\n";
+    // 🔴 Missing or Left channels!
+    var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+    var titleMsg = "";
+    if (mode === "manual") {
+      titleMsg = "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
+        "You have not joined (or have left) the required channel" + (finalUnjoined.length > 1 ? "s" : "") + " below.\n\n" +
+        "👉 Please click <b>JOIN</b> below to join, then click <b>I Have Joined - Check Membership</b> to unlock your file:";
+    } else {
+      titleMsg = "📢 <b>Join Required Channel" + (finalUnjoined.length > 1 ? "s" : "") + "</b>\n<code>———————————————————————</code>\n\n" +
+        "You must join our mandatory channel" + (finalUnjoined.length > 1 ? "s" : "") + " before you can access this file.\n\n" +
+        "👉 Click <b>JOIN</b> below to join, then click <b>I Have Joined - Check Membership</b> to get your file immediately:";
+    }
 
     var grid = [];
     var row = [];
@@ -123,8 +161,8 @@ if (nextIndex < queue.length) {
     ]);
 
     Api.sendMessage({
-      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-      text: msg,
+      chat_id: targetChatId,
+      text: titleMsg,
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: grid }
     });

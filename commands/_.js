@@ -13,8 +13,47 @@ CMD*/
 if (request && request.chat_join_request) {
   var cId = request.chat_join_request.chat.id.toString();
   var uId = request.chat_join_request.from.id.toString();
+  var lId = cId.toLowerCase();
+  var cleanId = lId.replace("@", "");
   Bot.setProperty("join_req_" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("join_req_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("join_req_@" + cleanId + "_" + uId, true, "boolean");
+  Bot.setProperty("join_req_" + cleanId + "_" + uId, true, "boolean");
   Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_@" + cleanId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + cleanId + "_" + uId, true, "boolean");
+  return;
+}
+
+if (request && request.chat_member) {
+  var cMember = request.chat_member;
+  var cChatId = (cMember.chat && cMember.chat.id) ? cMember.chat.id.toString() : "";
+  var targetUser = (cMember.new_chat_member && cMember.new_chat_member.user) ? cMember.new_chat_member.user : cMember.from;
+  var uTargetId = (targetUser && targetUser.id) ? targetUser.id.toString() : "";
+  var newStatus = (cMember.new_chat_member && cMember.new_chat_member.status) ? cMember.new_chat_member.status : "";
+
+  if (uTargetId && cChatId) {
+    var rId = cChatId;
+    var lId = rId.toLowerCase();
+    var cleanId = lId.replace("@", "");
+
+    if (newStatus === "left" || newStatus === "kicked") {
+      Bot.setProperty("user_joined_" + rId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("user_joined_" + lId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("user_joined_@" + cleanId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("user_joined_" + cleanId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_" + rId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_" + lId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_@" + cleanId + "_" + uTargetId, false, "boolean");
+      Bot.setProperty("join_req_" + cleanId + "_" + uTargetId, false, "boolean");
+    } else if (newStatus === "member" || newStatus === "administrator" || newStatus === "creator") {
+      Bot.setProperty("user_joined_" + rId + "_" + uTargetId, true, "boolean");
+      Bot.setProperty("user_joined_" + lId + "_" + uTargetId, true, "boolean");
+      Bot.setProperty("user_joined_@" + cleanId + "_" + uTargetId, true, "boolean");
+      Bot.setProperty("user_joined_" + cleanId + "_" + uTargetId, true, "boolean");
+    }
+  }
   return;
 }
 
