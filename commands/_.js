@@ -673,4 +673,8 @@ if (incomingText) {
     });
     return;
   }
+
+  // Admin sent a text message or forwarded text post: UPLOAD AS TEXT POST!
+  Bot.runCommand("📝 Upload Files");
+  return;
 }

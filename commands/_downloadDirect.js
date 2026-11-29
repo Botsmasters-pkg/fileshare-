@@ -211,7 +211,22 @@ function sendMediaWithFallback(type, p) {
   }
 }
 
-if (targetFileType === "photo") {
+if (targetFileType === "text") {
+  var deliverText = (file && (file.textContent || file.caption)) ? (file.textContent || file.caption) : (targetFileName || "");
+  try {
+    Api.sendMessage({
+      chat_id: user.telegramid,
+      text: deliverText,
+      parse_mode: "HTML"
+    });
+  } catch (err) {
+    var plainText = deliverText.replace(/<[^>]+>/g, "");
+    Api.sendMessage({
+      chat_id: user.telegramid,
+      text: plainText
+    });
+  }
+} else if (targetFileType === "photo") {
   sendMediaWithFallback("photo", { chat_id: user.telegramid, photo: targetFileId, caption: caption, parse_mode: "HTML" });
 } else if (targetFileType === "video") {
   sendMediaWithFallback("video", { chat_id: user.telegramid, video: targetFileId, caption: caption, parse_mode: "HTML" });

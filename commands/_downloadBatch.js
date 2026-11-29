@@ -177,7 +177,10 @@ for (var i = 0; i < batchObj.fileIds.length; i++) {
   caption = balanceTelegramHtml(caption, true);
 
   try {
-    if (targetFileType === "photo") {
+    if (targetFileType === "text") {
+      var deliverText = (file.textContent || file.caption || file.fileName || "");
+      Api.sendMessage({ chat_id: user.telegramid, text: deliverText, parse_mode: "HTML" });
+    } else if (targetFileType === "photo") {
       Api.sendPhoto({ chat_id: user.telegramid, photo: targetFileId, caption: caption, parse_mode: "HTML" });
     } else if (targetFileType === "video") {
       Api.sendVideo({ chat_id: user.telegramid, video: targetFileId, caption: caption, parse_mode: "HTML" });
@@ -188,15 +191,20 @@ for (var i = 0; i < batchObj.fileIds.length; i++) {
     }
   } catch (err) {
     try {
-      var plainCaption = caption.replace(/<[^>]+>/g, "");
-      if (targetFileType === "photo") {
-        Api.sendPhoto({ chat_id: user.telegramid, photo: targetFileId, caption: plainCaption });
-      } else if (targetFileType === "video") {
-        Api.sendVideo({ chat_id: user.telegramid, video: targetFileId, caption: plainCaption });
-      } else if (targetFileType === "audio" || targetFileType === "voice") {
-        Api.sendAudio({ chat_id: user.telegramid, audio: targetFileId, caption: plainCaption });
+      if (targetFileType === "text") {
+        var plainDeliver = (file.textContent || file.caption || file.fileName || "").replace(/<[^>]+>/g, "");
+        Api.sendMessage({ chat_id: user.telegramid, text: plainDeliver });
       } else {
-        Api.sendDocument({ chat_id: user.telegramid, document: targetFileId, caption: plainCaption });
+        var plainCaption = caption.replace(/<[^>]+>/g, "");
+        if (targetFileType === "photo") {
+          Api.sendPhoto({ chat_id: user.telegramid, photo: targetFileId, caption: plainCaption });
+        } else if (targetFileType === "video") {
+          Api.sendVideo({ chat_id: user.telegramid, video: targetFileId, caption: plainCaption });
+        } else if (targetFileType === "audio" || targetFileType === "voice") {
+          Api.sendAudio({ chat_id: user.telegramid, audio: targetFileId, caption: plainCaption });
+        } else {
+          Api.sendDocument({ chat_id: user.telegramid, document: targetFileId, caption: plainCaption });
+        }
       }
     } catch (err2) {}
   }

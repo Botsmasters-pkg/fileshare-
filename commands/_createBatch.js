@@ -33,9 +33,9 @@ var bulkKeyboard = [
 
 var msg = "📦 <b>Bulk Upload Mode: ACTIVE</b>\n" +
   "<code>———————————————————————</code>\n\n" +
-  "Aap ab apni sabhi files (Photos, Videos, Documents, Audio) bhej ya forward kar sakte hain.\n\n" +
-  "🤫 <i>Files upload karte samay bot shant rahega (Silent Upload).\n" +
-  "👉 <b>Sabhi files bhej lene ke baad neeche diye gaye '✅ Done' button par click karein!</b></i>";
+  "Aap ab apni sabhi files ya text messages (Text Posts, Photos, Videos, Documents, Audio) bhej ya forward kar sakte hain.\n\n" +
+  "🤫 <i>Items upload karte samay bot shant rahega (Silent Upload).\n" +
+  "👉 <b>Sabhi bhej lene ke baad neeche diye gaye '✅ Done' button par click karein!</b></i>";
 
 if (request && request.data && request.message) {
   try {

@@ -31,8 +31,8 @@ Bot.setProperty("user_caption_state_" + user.telegramid, "", "string");
 
 var msg = "📄 <b>Single Upload Mode Active</b>\n" +
   "<code>———————————————————————</code>\n\n" +
-  "Ab aap koi bhi file, photo, video, document, ya audio yahan bhejein ya kisi channel se forward karein.\n\n" +
-  "💡 <i>Har file ka turant apna alag unique download link banega! (Agar aap ek sath multiple files bhi forward karenge to sabhi ka alag-alag link milega).</i>";
+  "Ab aap koi bhi Text Message, File, Photo, Video, Document ya Audio yahan bhejein ya kisi channel se forward karein.\n\n" +
+  "💡 <i>Har text post ya file ka turant apna alag unique download link banega! (Agar aap ek sath multiple items forward karenge to sabhi ka alag-alag link milega).</i>";
 
 if (request && request.data && request.message) {
   try {

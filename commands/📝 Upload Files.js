@@ -207,6 +207,10 @@ var reqVideoNote = (reqMsg && reqMsg.video_note) || (request && request.video_no
 
 var hasMedia = !!(reqDoc || (reqPhoto && reqPhoto.length > 0) || reqVideo || reqAudio || reqVoice || reqVideoNote);
 
+var rawText = (reqMsg && reqMsg.text) || (request && request.text) || (message && message.trim() ? message.trim() : "");
+var isUploadCommand = (rawText === "📝 Upload Files" || rawText === "📄 Single Upload" || rawText === "/upload" || rawText === "/single");
+var hasText = (!hasMedia && rawText && !isUploadCommand && rawText.length > 0);
+
 var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
@@ -219,13 +223,13 @@ if (!isAdmin) {
   return;
 }
 
-if (!hasMedia) {
-  // If admin calls upload without sending media, activate Single Upload mode directly
+if (!hasMedia && !hasText) {
+  // If admin calls upload without sending media or text, activate Single Upload mode directly
   Bot.runCommand("/setUploadSingle");
   return;
 }
 
-// Media arrived! Extract file details safely
+// Media or Text arrived! Extract details safely
 var fileId = "";
 var uniqueId = "";
 var fileName = "File";
@@ -233,12 +237,21 @@ var fileSize = "N/A";
 var fileType = "document";
 var mimeType = "application/octet-stream";
 
-// Extract caption and entities preserving embedded hyperlinks (text_link)
-var rawCaption = (reqMsg && reqMsg.caption) || (request && request.caption) || "";
-var captionEntities = (reqMsg && reqMsg.caption_entities) || (request && request.caption_entities) || [];
+// Extract caption/text and entities preserving embedded hyperlinks (text_link)
+var rawCaption = hasText ? rawText : ((reqMsg && reqMsg.caption) || (request && request.caption) || "");
+var captionEntities = hasText ? ((reqMsg && reqMsg.entities) || (request && request.entities) || []) : ((reqMsg && reqMsg.caption_entities) || (request && request.caption_entities) || []);
 var incomingCaption = formatCaptionWithLinks(rawCaption, captionEntities);
 
-if (reqDoc) {
+if (hasText) {
+  var cleanFirstLine = rawText.split("\n")[0].trim().replace(/[<>:"/\\|?*]/g, "");
+  if (!cleanFirstLine) cleanFirstLine = "Text Post";
+  if (cleanFirstLine.length > 35) cleanFirstLine = cleanFirstLine.slice(0, 35) + "...";
+
+  fileName = cleanFirstLine;
+  fileSize = rawText.length + " chars";
+  fileType = "text";
+  mimeType = "text/plain";
+} else if (reqDoc) {
   fileId = reqDoc.file_id;
   uniqueId = reqDoc.file_unique_id;
   fileName = reqDoc.file_name || "Document";
@@ -317,6 +330,11 @@ while (Bot.getProperty("file_" + genFileId)) {
   genFileId = genUniqueKey();
 }
 
+if (fileType === "text") {
+  fileId = genFileId;
+  uniqueId = genFileId;
+}
+
 var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 var uniqueLink = "https://t.me/" + botUsername + "?start=" + genFileId;
 
@@ -337,7 +355,13 @@ try {
     "👤 <b>Uploaded by:</b> <code>#" + user.telegramid + "</code> (@" + escapeHtml(user.username || "None") + ")\n" +
     "🔗 <b>Link:</b> " + escapeHtml(uniqueLink);
 
-  if (fileType === "photo") {
+  if (fileType === "text") {
+    Api.sendMessage({
+      chat_id: storageChannelId,
+      text: backupCaption + "\n\n📄 <b>Text Message:</b>\n" + incomingCaption,
+      parse_mode: "HTML"
+    });
+  } else if (fileType === "photo") {
     Api.sendPhoto({ chat_id: storageChannelId, photo: fileId, caption: backupCaption, parse_mode: "HTML" });
   } else if (fileType === "video") {
     Api.sendVideo({ chat_id: storageChannelId, video: fileId, caption: backupCaption, parse_mode: "HTML" });
@@ -363,6 +387,8 @@ var fileRecord = {
   fileType: fileType,
   mimeType: mimeType,
   caption: incomingCaption ? incomingCaption.trim() : "",
+  textContent: incomingCaption ? incomingCaption.trim() : "",
+  rawText: (typeof rawText !== "undefined" ? rawText : ""),
   userId: user.telegramid,
   ownerName: ((user.first_name || "") + " " + (user.last_name || "")).trim() || "User",
   ownerUsername: user.username || "",
@@ -434,10 +460,15 @@ if (isBatchActive) {
 // If user sends 1 file or multiple files simultaneously in single mode:
 // Each file gets its own unique link and dashboard card immediately!
 var cleanCaption = balanceTelegramHtml(fileRecord.caption, false);
-var captionDisplay = cleanCaption && cleanCaption.length > 0 ?
-  ("📝 <b>Caption:</b>\n" + cleanCaption + "\n\n") : "";
+var captionDisplay = "";
+if (fileType === "text") {
+  var pText = cleanCaption.length > 250 ? (cleanCaption.slice(0, 250) + "...") : cleanCaption;
+  captionDisplay = "📝 <b>Content Preview:</b>\n<blockquote>" + pText + "</blockquote>\n\n";
+} else if (cleanCaption && cleanCaption.length > 0) {
+  captionDisplay = "📝 <b>Caption:</b>\n" + cleanCaption + "\n\n";
+}
 
-var cardMsg = "✅ <b>File Uploaded Successfully!</b>\n" +
+var cardMsg = "✅ <b>" + (fileType === "text" ? "Text Post" : "File") + " Uploaded Successfully!</b>\n" +
   "<code>———————————————————————</code>\n" +
   "📦 <b>Name:</b> <code>" + escapeHtml(fileRecord.fileName) + "</code>\n" +
   "📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>\n" +

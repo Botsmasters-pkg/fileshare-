@@ -125,13 +125,16 @@ var msg = "🗂 <b>File Dashboard</b>\n" +
 
 var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
 
+var isText = (fType === "TEXT");
+var dlButtonText = isText ? "📥 View / Get Text" : "📥 Download File";
+
 var inlkey = [
   [
     { text: "❌ Delete File", callback_data: "/deleteFile " + uniqueId, style: "primary" },
     { text: "📤 Share Link", url: "https://t.me/share/url?url=" + encodeURIComponent(uniqueLink) + "&text=" + encodeURIComponent("Download " + (file.fileName || "File") + ":"), style: "primary" }
   ],
   [
-    { text: "📥 Download File", callback_data: "/downloadDirect " + uniqueId, style: "primary" },
+    { text: dlButtonText, callback_data: "/downloadDirect " + uniqueId, style: "primary" },
     { text: "📊 Download Traffic (" + dlCount + ")", callback_data: "/fileTraffic " + uniqueId, style: "primary" }
   ],
   [
