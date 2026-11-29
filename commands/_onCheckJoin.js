@@ -177,7 +177,23 @@ if (!isVerified) {
 
 // Channel verified! Check next channel if any remaining
 var nextIndex = index + 1;
+
+// Skip channels with pending join requests (they are already verified!)
+while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex].id, user.telegramid)) {
+  markChannelJoined(queue[nextIndex].id, user.telegramid);
+  nextIndex++;
+}
+
 if (nextIndex < queue.length) {
+  // Break execution chain every 2 API checks to avoid "Too many sub commands"
+  if (nextIndex % 2 === 0) {
+    Bot.run({
+      command: "/checkJoinResume " + nextIndex,
+      run_after: 1
+    });
+    return;
+  }
+
   var nextChannel = queue[nextIndex];
   Api.getChatMember({
     chat_id: nextChannel.id,

@@ -29,6 +29,36 @@ if (request && request.id) {
   } catch (e) {}
 }
 
+function hasJoinRequest(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
+  return Bot.getProperty("join_req_" + rId + "_" + uId) ||
+         Bot.getProperty("join_req_" + lId + "_" + uId) ||
+         Bot.getProperty("join_req_@" + cId + "_" + uId) ||
+         Bot.getProperty("join_req_" + cId + "_" + uId) ||
+         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
+}
+
+function markChannelJoined(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  var withPrefix = "-100" + noPrefix;
+
+  Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + noPrefix + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + withPrefix + "_" + uId, true, "boolean");
+}
+
 var rawParams = (params && params.trim() !== "") ? params.trim() : "";
 var checkParam = rawParams.replace(/^auto\s*/i, "").trim();
 if (!checkParam || checkParam === "none") {
@@ -58,29 +88,56 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 Bot.setProperty("forceChannels", forceChannels, "json");
 
-// If no active force channels, deliver file or show menu immediately
-if (activeChannels.length === 0) {
+// Separate channels: Join Request Pending = VERIFIED immediately!
+var channelsToVerify = [];
+for (var a = 0; a < activeChannels.length; a++) {
+  var aCh = activeChannels[a];
+  if (hasJoinRequest(aCh.id, user.telegramid)) {
+    // Valid Join Request is pending! Consider verification completed!
+    markChannelJoined(aCh.id, user.telegramid);
+  } else {
+    channelsToVerify.push(aCh);
+  }
+}
+
+// If all channels are satisfied (either joined or join request pending), deliver immediately!
+if (channelsToVerify.length === 0) {
+  for (var m = 0; m < activeChannels.length; m++) {
+    markChannelJoined(activeChannels[m].id, user.telegramid);
+  }
+
+  Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    Bot.setProperty("live_verified_" + user.telegramid, Date.now(), "integer");
+    Api.sendMessage({
+      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your requested file now...",
+      parse_mode: "HTML"
+    });
     if (effectiveParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + effectiveParam);
     } else {
       Bot.runCommand("/downloadDirect " + effectiveParam);
     }
   } else {
+    Api.sendMessage({
+      chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+      text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
+      parse_mode: "HTML"
+    });
     Bot.runCommand("/showMenu");
   }
   return;
 }
 
-// Queue all active channels into verify queue
-Bot.setProperty("verify_queue_" + user.telegramid, activeChannels, "json");
+// Queue remaining channels for live verification
+Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 
 // Check first channel live
-var firstChannel = activeChannels[0];
+var firstChannel = channelsToVerify[0];
 Api.getChatMember({
   chat_id: firstChannel.id,
   user_id: user.telegramid,
