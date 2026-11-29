@@ -18,7 +18,22 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
+
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: chatId,
+    text: "🚫 <b>Access Denied:</b> Only administrators can view and manage stored files.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 var userFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
+if (!userFiles || userFiles.length === 0) {
+  userFiles = Bot.getProperty("uploads", []) || [];
+}
 if (!userFiles || userFiles.length === 0) {
   var uList = User.getProperty("userFileList", []);
   if (uList && uList.length > 0) {
@@ -41,15 +56,13 @@ if (!userFiles || userFiles.length === 0) {
   }
 }
 
-// Strict User Ownership: Only show successful uploads belonging to THIS user
+// Show successful uploads
 var myFiles = [];
 for (var k = 0; k < userFiles.length; k++) {
-  if (userFiles[k].status === "successful" && userFiles[k].userId == user.telegramid) {
+  if (userFiles[k].status === "successful") {
     myFiles.push(userFiles[k]);
   }
 }
-
-var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
 
 if (!myFiles || myFiles.length === 0) {
   var emptyMsg = "📂 <b>My Files Dashboard</b>\n<code>———————————————————————</code>\n\n" +

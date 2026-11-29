@@ -24,6 +24,8 @@ var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid 
 var bTemp = Bot.getProperty("batch_temp_" + user.telegramid, []);
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) return;
+
 var primaryKeyboard = [
   [
     { text: "📄 Single Upload", style: "primary" },
@@ -34,14 +36,10 @@ var primaryKeyboard = [
     { text: "📊 Traffic", style: "primary" }
   ],
   [
+    { text: "🛠 Admin Panel", style: "primary" },
     { text: "🆘 Support", style: "primary" }
   ]
 ];
-if (isAdmin) {
-  primaryKeyboard.push([
-    { text: "🛠 Admin Panel", style: "primary" }
-  ]);
-}
 
 if (!bTemp || bTemp.length === 0) {
   var bulkKeyboard = [

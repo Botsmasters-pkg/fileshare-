@@ -20,7 +20,18 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: chatId,
+    text: "🚫 <b>Access Denied:</b> Only administrators can view batches.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 var userBatches = Bot.getProperty("userBatches_" + user.telegramid, []);
 
 if (!userBatches || userBatches.length === 0) {

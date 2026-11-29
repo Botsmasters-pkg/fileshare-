@@ -29,24 +29,29 @@ Bot.setProperty("user_caption_state_" + user.telegramid, "", "string");
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
-// Primary Keyboard with style: "primary"
-var primaryKeyboard = [
-  [
-    { text: "📄 Single Upload", style: "primary" },
-    { text: "📦 Bulk Upload", style: "primary" }
-  ],
-  [
-    { text: "🗂 My Files", style: "primary" },
-    { text: "📊 Traffic", style: "primary" }
-  ],
-  [
-    { text: "🆘 Support", style: "primary" }
-  ]
-];
+// Primary Keyboard with style: "primary" - Upload options reserved for Admin only
+var primaryKeyboard;
 if (isAdmin) {
-  primaryKeyboard.push([
-    { text: "🛠 Admin Panel", style: "primary" }
-  ]);
+  primaryKeyboard = [
+    [
+      { text: "📄 Single Upload", style: "primary" },
+      { text: "📦 Bulk Upload", style: "primary" }
+    ],
+    [
+      { text: "🗂 My Files", style: "primary" },
+      { text: "📊 Traffic", style: "primary" }
+    ],
+    [
+      { text: "🛠 Admin Panel", style: "primary" },
+      { text: "🆘 Support", style: "primary" }
+    ]
+  ];
+} else {
+  primaryKeyboard = [
+    [
+      { text: "🆘 Support", style: "primary" }
+    ]
+  ];
 }
 
 function escapeHtml(str) {
@@ -86,9 +91,17 @@ if (!wm || !wm.type || (wm.text && (wm.text.indexOf("/") === 0 || wm.text.indexO
   Bot.setProperty("welcomeMessage", null);
 }
 
-var defaultText = "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
-  "I am <b>File Store Bot</b>. You can securely upload, store and share your files.\n\n" +
-  "Choose an option below to get started:";
+var defaultText = isAdmin ? (
+  "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
+  "🛠 <b>Admin File Store Manager</b>\n\n" +
+  "You have admin privileges to upload files, create bulk links, view download traffic, and configure bot settings.\n\n" +
+  "Choose an option below to get started:"
+) : (
+  "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
+  "Welcome to <b>File Store Bot</b>.\n\n" +
+  "Open any shared file link to download your files directly here.\n\n" +
+  "If you need help, click <b>🆘 Support</b> below:"
+);
 
 // Send single clean message with Primary Keyboard in HTML mode
 if (wm.type === "photo" && wm.media) {

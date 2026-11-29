@@ -12,15 +12,17 @@ CMD*/
 
 if (!user) return;
 
-function escapeHtml(str) {
-  if (!str) return "";
-  return str.toString()
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: targetChat,
+    text: "🚫 <b>Access Denied:</b> Only administrators can edit captions.",
+    parse_mode: "HTML"
+  });
+  return;
+}
 var targetId = params ? params.trim() : "";
 
 var fileObj = targetId ? (Bot.getProperty("file_" + targetId) || Bot.getProperty(user.telegramid + "" + targetId)) : null;

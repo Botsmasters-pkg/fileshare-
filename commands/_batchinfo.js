@@ -85,10 +85,10 @@ if (!batchObj) {
 }
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
-if (batchObj.userId && batchObj.userId != user.telegramid && !isAdmin) {
+if (!isAdmin) {
   Api.sendMessage({
     chat_id: chatId,
-    text: "🚫 <b>Access Denied:</b> You do not own this batch.",
+    text: "🚫 <b>Access Denied:</b> Only administrators can view batch details.",
     parse_mode: "HTML"
   });
   return;
@@ -137,6 +137,9 @@ var inlkey = [
   ],
   [
     { text: "📥 Download Batch", callback_data: "/downloadBatch " + batchId, style: "primary" },
+    { text: "📊 Download Traffic (" + bDlCount + ")", callback_data: "/fileTraffic " + batchId, style: "primary" }
+  ],
+  [
     { text: "⬅️ Back to Batches", callback_data: "/mybatches", style: "primary" }
   ]
 ];

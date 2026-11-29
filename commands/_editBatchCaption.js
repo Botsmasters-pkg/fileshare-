@@ -12,6 +12,9 @@ CMD*/
 
 if (!user) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) return;
+
 Bot.setProperty("user_batch_caption_state_" + user.telegramid, "waiting_batch_caption", "string");
 
 var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;

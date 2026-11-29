@@ -209,8 +209,18 @@ var hasMedia = !!(reqDoc || (reqPhoto && reqPhoto.length > 0) || reqVideo || req
 
 var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: targetChat,
+    text: "🚫 <b>Access Denied:</b> Only administrators can upload files to this bot.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 if (!hasMedia) {
-  // If user calls upload without sending media, activate Single Upload mode directly
+  // If admin calls upload without sending media, activate Single Upload mode directly
   Bot.runCommand("/setUploadSingle");
   return;
 }
@@ -367,12 +377,19 @@ Bot.setProperty("file_" + fileId, fileRecord, "json");
 Bot.setProperty("file_" + uniqueId, fileRecord, "json");
 Bot.setProperty(user.telegramid + "" + genFileId, fileRecord, "json");
 
-// Save to userFiles (capped at 30)
+// Save to userFiles (capped at 50)
 var uFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
 if (!Array.isArray(uFiles)) uFiles = [];
 uFiles.unshift(fileRecord);
-if (uFiles.length > 30) uFiles = uFiles.slice(0, 30);
+if (uFiles.length > 50) uFiles = uFiles.slice(0, 50);
 Bot.setProperty("userFiles_" + user.telegramid, uFiles, "json");
+
+// Save to global uploads list for admin stats and export
+var allUploads = Bot.getProperty("uploads", []);
+if (!Array.isArray(allUploads)) allUploads = [];
+allUploads.unshift(fileRecord);
+if (allUploads.length > 200) allUploads = allUploads.slice(0, 200);
+Bot.setProperty("uploads", allUploads, "json");
 
 // Update total counters
 var totUp = (Bot.getProperty("total_uploads_count", 0) || 0) + 1;

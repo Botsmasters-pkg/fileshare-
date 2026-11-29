@@ -84,11 +84,11 @@ if (!file) {
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
-// Strict User Ownership: Only owner or admin can inspect this file dashboard
-if (file.userId && file.userId != user.telegramid && !isAdmin) {
+// Strict User Ownership: Only admin can inspect this file dashboard
+if (!isAdmin) {
   Api.sendMessage({
     chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-    text: "🚫 <b>Access Denied:</b> You do not own this file.",
+    text: "🚫 <b>Access Denied:</b> Only administrators can view file management details.",
     parse_mode: "HTML"
   });
   return;

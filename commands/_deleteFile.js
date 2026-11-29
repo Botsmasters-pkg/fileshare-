@@ -12,6 +12,16 @@ CMD*/
 
 if (!params) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+    text: "🚫 <b>Access Denied:</b> Only administrators can delete files.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 if (request.data) {
   try {
     Api.deleteMessage({

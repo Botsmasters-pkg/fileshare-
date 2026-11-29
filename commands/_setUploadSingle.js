@@ -12,12 +12,22 @@ CMD*/
 
 if (!user) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: targetChat,
+    text: "🚫 <b>Access Denied:</b> Only administrators can upload files.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 Bot.setProperty("user_batch_state_" + user.telegramid, "", "string");
 Bot.setProperty("batch_temp_" + user.telegramid, [], "json");
 Bot.setProperty("user_batch_caption_state_" + user.telegramid, "", "string");
 Bot.setProperty("user_caption_state_" + user.telegramid, "", "string");
-
-var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
 
 var msg = "📄 <b>Single Upload Mode Active</b>\n" +
   "<code>———————————————————————</code>\n\n" +
@@ -36,7 +46,6 @@ if (request && request.data && request.message) {
   } catch (e) {}
 }
 
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 var primaryKeyboard = [
   [
     { text: "📄 Single Upload", style: "primary" },
@@ -47,14 +56,10 @@ var primaryKeyboard = [
     { text: "📊 Traffic", style: "primary" }
   ],
   [
+    { text: "🛠 Admin Panel", style: "primary" },
     { text: "🆘 Support", style: "primary" }
   ]
 ];
-if (isAdmin) {
-  primaryKeyboard.push([
-    { text: "🛠 Admin Panel", style: "primary" }
-  ]);
-}
 
 Api.sendMessage({
   chat_id: targetChat,

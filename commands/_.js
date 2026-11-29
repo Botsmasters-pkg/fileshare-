@@ -290,6 +290,15 @@ if (!hasMedia && request) {
 }
 
 if (hasMedia) {
+  if (!isAdmin) {
+    var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
+    Api.sendMessage({
+      chat_id: targetChatId,
+      text: "🚫 <b>Access Denied:</b> Only administrators can upload files to this bot.\n\nNormal users can only download files shared with them.",
+      parse_mode: "HTML"
+    });
+    return;
+  }
   Bot.runCommand("📝 Upload Files");
   return;
 }
@@ -403,12 +412,20 @@ if (incomingText) {
     }
   }
 
-  // Upload Routing
+  // Upload Routing - Admin Only
   if (t === "📄 Single Upload" || low === "single upload" || t === "/single") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can upload files.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.runCommand("/setUploadSingle");
     return;
   }
   if (t === "📝 Upload Files" || low === "upload files" || t === "/upload") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can upload files.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.setProperty("user_batch_state_" + user.telegramid, "", "string");
     Bot.setProperty("batch_temp_" + user.telegramid, [], "json");
     Bot.setProperty("user_batch_caption_state_" + user.telegramid, "", "string");
@@ -416,7 +433,11 @@ if (incomingText) {
     Bot.runCommand("📝 Upload Files");
     return;
   }
-  if (t === "🗂 My Files" || low === "my files") {
+  if (t === "🗂 My Files" || low === "my files" || low === "/myfiles") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can manage files.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.setProperty("user_batch_state_" + user.telegramid, "", "string");
     Bot.setProperty("batch_temp_" + user.telegramid, [], "json");
     Bot.setProperty("user_batch_caption_state_" + user.telegramid, "", "string");
@@ -425,19 +446,35 @@ if (incomingText) {
     return;
   }
   if (t === "📦 Bulk Upload" || low === "bulk upload" || t === "/bulk" || low === "bulk" || t === "📦 Batch Link" || low === "batch link" || t === "/batch" || low === "batch") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can create bulk uploads.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.runCommand("/createBatch");
     return;
   }
   if (t === "/mybatches" || low === "my batches") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can view batches.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.runCommand("/mybatches");
     return;
   }
   if (t.indexOf("/search") === 0) {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can search files.", { parse_mode: "HTML" });
+      return;
+    }
     var q = t.replace(/^\/search\s*/i, "").trim();
     Bot.runCommand("/search " + q);
     return;
   }
-  if (t === "📊 Traffic" || low === "traffic") {
+  if (t === "📊 Traffic" || low === "traffic" || low === "/traffic") {
+    if (!isAdmin) {
+      Bot.sendMessage("🚫 <b>Access Denied:</b> Only administrators can view download traffic.", { parse_mode: "HTML" });
+      return;
+    }
     Bot.runCommand("/traffic");
     return;
   }

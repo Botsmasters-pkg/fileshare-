@@ -12,6 +12,9 @@ CMD*/
 
 if (!params) return;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) return;
+
 var batchId = params.trim();
 var userBatches = Bot.getProperty("userBatches_" + user.telegramid, []);
 var filtered = [];

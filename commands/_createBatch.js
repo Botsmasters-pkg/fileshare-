@@ -12,12 +12,17 @@ CMD*/
 
 if (!user) return;
 
-Bot.setProperty("user_batch_state_" + user.telegramid, "active", "string");
-Bot.setProperty("batch_temp_" + user.telegramid, [], "json");
-Bot.setProperty("batch_caption_" + user.telegramid, "", "string");
-Bot.setProperty("user_batch_caption_state_" + user.telegramid, "", "string");
-
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
+
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: chatId,
+    text: "🚫 <b>Access Denied:</b> Only administrators can create bulk uploads.",
+    parse_mode: "HTML"
+  });
+  return;
+}
 
 var bulkKeyboard = [
   [

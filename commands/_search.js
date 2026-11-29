@@ -23,6 +23,16 @@ function escapeHtml(str) {
 var query = (params || "").trim();
 var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
 
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+if (!isAdmin) {
+  Api.sendMessage({
+    chat_id: chatId,
+    text: "🚫 <b>Access Denied:</b> Only administrators can search files.",
+    parse_mode: "HTML"
+  });
+  return;
+}
+
 if (!query) {
   Bot.runCommand("/searchFilesPrompt");
   return;
