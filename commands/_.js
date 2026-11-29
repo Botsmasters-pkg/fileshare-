@@ -388,8 +388,9 @@ if (incomingText) {
   var low = t.toLowerCase();
 
   // User Verification Button
-  if (t === "🔄 Check Membership" || low.indexOf("check membership") !== -1) {
-    Bot.runCommand("/checkJoin");
+  if (t === "🔄 Check Membership" || t === "🔄 I Have Joined - Check Membership" || low.indexOf("check membership") !== -1 || low.indexOf("have joined") !== -1) {
+    var pFile = Bot.getProperty("pending_file_" + user.telegramid, "none");
+    Bot.runCommand("/checkJoin " + pFile);
     return;
   }
 

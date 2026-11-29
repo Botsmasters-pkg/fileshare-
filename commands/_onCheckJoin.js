@@ -57,12 +57,18 @@ if (nextIndex < queue.length) {
   if (finalUnjoined.length === 0) {
     // 🟢 All Channels Verified Successfully! Mark all joined permanently
     for (var q = 0; q < queue.length; q++) {
-      Bot.setProperty("user_joined_" + queue[q].id + "_" + user.telegramid, true, "boolean");
+      var qId = queue[q].id ? queue[q].id.toString() : "";
+      var qLower = qId.toLowerCase();
+      var qClean = qLower.replace("@", "");
+      Bot.setProperty("user_joined_" + qId + "_" + user.telegramid, true, "boolean");
+      Bot.setProperty("user_joined_" + qLower + "_" + user.telegramid, true, "boolean");
+      Bot.setProperty("user_joined_@" + qClean + "_" + user.telegramid, true, "boolean");
+      Bot.setProperty("user_joined_" + qClean + "_" + user.telegramid, true, "boolean");
     }
 
     var successMsg = "🟢 <b>All Channels Verified Successfully!</b>\n" +
       "<code>———————————————————————</code>\n\n" +
-      "Thank you! You now have full access to use the bot.";
+      "Delivering your requested file now...";
 
     Api.sendMessage({
       chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
@@ -70,11 +76,13 @@ if (nextIndex < queue.length) {
       parse_mode: "HTML"
     });
 
-    if (checkParam !== "none") {
-      if (checkParam.indexOf("batch_") === 0) {
-        Bot.runCommand("/downloadBatch " + checkParam);
+    var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
+    if (effectiveParam && effectiveParam !== "none") {
+      Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+      if (effectiveParam.indexOf("batch_") === 0) {
+        Bot.runCommand("/downloadBatch " + effectiveParam);
       } else {
-        Bot.runCommand("/downloadDirect " + checkParam);
+        Bot.runCommand("/downloadDirect " + effectiveParam);
       }
     } else {
       Bot.runCommand("/showMenu");
@@ -111,7 +119,7 @@ if (nextIndex < queue.length) {
     }
 
     grid.push([
-      { text: "🔄 Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
+      { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
     ]);
 
     Api.sendMessage({

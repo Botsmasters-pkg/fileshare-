@@ -19,7 +19,22 @@ if (request.data) {
   } catch (e) {}
 }
 
-var checkParam = (params && params.trim() !== "") ? params.trim() : "none";
+var checkParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
+if (!checkParam) {
+  checkParam = Bot.getProperty("pending_file_" + user.telegramid, "none");
+}
+if (!checkParam) checkParam = "none";
+
+function markChannelJoined(chId, uId) {
+  var rId = chId ? chId.toString() : "";
+  var lId = rId.toLowerCase();
+  var cId = lId.replace("@", "");
+  Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
+  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
+}
+
 var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
 var activeChannels = [];
@@ -39,36 +54,47 @@ for (var i = 0; i < forceChannels.length; i++) {
 Bot.setProperty("forceChannels", forceChannels, "json");
 
 // Filter channels: join request channels are considered verified immediately upon checking
-// As requested: "यूजर रिक्वेस्ट भेज देता है, उसके बाद वेरीफाई माना जाएगा। एडमिन अप्रूव करे या न करे, रिक्वेस्ट पेंडिंग भी रहे तो वेरीफाई माना जाए।"
 var channelsToCheck = [];
 for (var c = 0; c < activeChannels.length; c++) {
   var channel = activeChannels[c];
   if (channel.type === "request") {
-    Bot.setProperty("join_req_" + channel.id + "_" + user.telegramid, true, "boolean");
-    Bot.setProperty("user_joined_" + channel.id + "_" + user.telegramid, true, "boolean");
+    var rId = channel.id ? channel.id.toString() : "";
+    var lId = rId.toLowerCase();
+    var cId = lId.replace("@", "");
+    Bot.setProperty("join_req_" + rId + "_" + user.telegramid, true, "boolean");
+    Bot.setProperty("join_req_" + lId + "_" + user.telegramid, true, "boolean");
+    Bot.setProperty("join_req_@" + cId + "_" + user.telegramid, true, "boolean");
+    Bot.setProperty("join_req_" + cId + "_" + user.telegramid, true, "boolean");
+    markChannelJoined(channel.id, user.telegramid);
   } else {
     channelsToCheck.push(channel);
   }
 }
 
-// If all channels are satisfied, verify immediately!
+// If all channels are satisfied, verify and deliver file immediately!
 if (channelsToCheck.length === 0) {
   for (var a = 0; a < activeChannels.length; a++) {
-    Bot.setProperty("user_joined_" + activeChannels[a].id + "_" + user.telegramid, true, "boolean");
+    markChannelJoined(activeChannels[a].id, user.telegramid);
   }
 
   var successMsg = "🟢 <b>All Channels Verified Successfully!</b>\n" +
     "<code>———————————————————————</code>\n\n" +
-    "Thank you! You now have full access to use the bot.";
+    "Delivering your requested file now...";
 
   Api.sendMessage({
     chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: successMsg,
+    text: successMsg,
     parse_mode: "HTML"
   });
 
-  if (checkParam !== "none") {
-    Bot.runCommand("/downloadDirect " + checkParam);
+  var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
+  if (effectiveParam && effectiveParam !== "none") {
+    Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+    if (effectiveParam.indexOf("batch_") === 0) {
+      Bot.runCommand("/downloadBatch " + effectiveParam);
+    } else {
+      Bot.runCommand("/downloadDirect " + effectiveParam);
+    }
   } else {
     Bot.runCommand("/showMenu");
   }

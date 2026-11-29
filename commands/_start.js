@@ -65,6 +65,11 @@ try {
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 
+var rawStartParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
+if (rawStartParam) {
+  Bot.setProperty("pending_file_" + user.telegramid, rawStartParam, "string");
+}
+
 // Check Force Channels Auto-Expiry and Active list
 var forceChannels = Bot.getProperty("forceChannels", []);
 var now = Date.now();
@@ -90,8 +95,19 @@ var unverifiedChannels = [];
 
 for (var k = 0; k < activeChannels.length; k++) {
   var ach = activeChannels[k];
-  var isJoined = Bot.getProperty("user_joined_" + ach.id + "_" + user.telegramid) ||
-                 Bot.getProperty("join_req_" + ach.id + "_" + user.telegramid);
+  var rawId = ach.id ? ach.id.toString() : "";
+  var lowerId = rawId.toLowerCase();
+  var cleanId = lowerId.replace("@", "");
+
+  var isJoined = Bot.getProperty("user_joined_" + rawId + "_" + user.telegramid) ||
+                 Bot.getProperty("user_joined_" + lowerId + "_" + user.telegramid) ||
+                 Bot.getProperty("user_joined_@" + cleanId + "_" + user.telegramid) ||
+                 Bot.getProperty("user_joined_" + cleanId + "_" + user.telegramid) ||
+                 Bot.getProperty("join_req_" + rawId + "_" + user.telegramid) ||
+                 Bot.getProperty("join_req_" + lowerId + "_" + user.telegramid) ||
+                 Bot.getProperty("join_req_@" + cleanId + "_" + user.telegramid) ||
+                 Bot.getProperty("join_req_" + cleanId + "_" + user.telegramid);
+
   if (!isJoined) {
     allJoined = false;
     unverifiedChannels.push(ach);
@@ -100,7 +116,8 @@ for (var k = 0; k < activeChannels.length; k++) {
 
 // Enforce Channel subscription ONLY if not all channels are joined and not admin
 if (activeChannels.length > 0 && !allJoined && !isAdmin) {
-  var checkParam = (params && params.trim() !== "") ? params.trim() : "none";
+  var checkParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "none");
+  if (!checkParam) checkParam = "none";
 
   // Build strictly 2x2 Grid with buttons named "JOIN" for unverified channels
   var grid = [];
@@ -128,12 +145,12 @@ if (activeChannels.length > 0 && !allJoined && !isAdmin) {
 
   // Add the Check Membership button below the 2x2 grid
   grid.push([
-    { text: "🔄 Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
+    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
   ]);
 
   var alertMsg = "📢 <b>Join Required Channel" + (unverifiedChannels.length > 1 ? "s" : "") + "</b>\n<code>———————————————————————</code>\n\n" +
-    "You must join our mandatory channel" + (unverifiedChannels.length > 1 ? "s" : "") + " before you can access this bot.\n\n" +
-    "👉 Click <b>JOIN</b> below, join the channel(s), and then click <b>Check Membership</b>:";
+    "You must join our mandatory channel" + (unverifiedChannels.length > 1 ? "s" : "") + " before you can access this file.\n\n" +
+    "👉 Click <b>JOIN</b> above to join, then click <b>I Have Joined - Check Membership</b> below to get your file immediately:";
 
   Api.sendMessage({
     chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
@@ -144,12 +161,14 @@ if (activeChannels.length > 0 && !allJoined && !isAdmin) {
   return;
 }
 
-// User is verified or admin! If file parameter present, download directly with NO interruption!
-if (params && params.trim() !== "" && params.trim() !== "none") {
-  if (params.trim().indexOf("batch_") === 0) {
-    Bot.runCommand("/downloadBatch " + params.trim());
+// User is verified or admin! If file parameter present, deliver directly with NO interruption!
+var effectiveParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "");
+if (effectiveParam && effectiveParam !== "none") {
+  Bot.setProperty("pending_file_" + user.telegramid, "", "string");
+  if (effectiveParam.indexOf("batch_") === 0) {
+    Bot.runCommand("/downloadBatch " + effectiveParam);
   } else {
-    Bot.runCommand("/downloadDirect " + params.trim());
+    Bot.runCommand("/downloadDirect " + effectiveParam);
   }
 } else {
   Bot.runCommand("/showMenu");
