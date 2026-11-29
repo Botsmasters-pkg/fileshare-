@@ -73,11 +73,6 @@ if (nextIndex < queue.length) {
   var targetChatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid;
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    Api.sendMessage({
-      chat_id: targetChatId,
-      text: "🟢 <b>Membership Verified!</b>\n<code>———————————————————————</code>\n\nDelivering your requested file now...",
-      parse_mode: "HTML"
-    });
     if (effectiveParam.indexOf("batch_") === 0) {
       Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
     } else {
