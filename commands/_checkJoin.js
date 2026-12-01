@@ -98,27 +98,22 @@ try {
   Api.sendChatAction({ chat_id: user.telegramid, action: (checkParam && checkParam !== "none") ? "upload_document" : "typing" });
 } catch (e) {}
 
-// Parallel Force Join Verification Fan-Out
+// Chunked Parallel Force Join Waves (max 3 parallel calls per wave -> guaranteed <= 5 subcommands total!)
+var waveEnd = Math.min(3, channelsToVerify.length);
 var runId = Date.now().toString(36) + "_" + Math.floor(Math.random() * 100000);
 Bot.setProperty("v_meta_" + user.telegramid, {
   runId: runId,
   count: channelsToVerify.length,
+  waveEnd: waveEnd,
   param: checkParam,
   queue: channelsToVerify
 }, "json");
 
-for (var idx = 0; idx < channelsToVerify.length; idx++) {
+for (var idx = 0; idx < waveEnd; idx++) {
   Api.getChatMember({
     chat_id: channelsToVerify[idx].id,
     user_id: user.telegramid,
     on_result: "/onCheckJoin " + runId + " " + idx,
     on_error: "/onCheckJoin " + runId + " " + idx
-  });
-}
-
-if (channelsToVerify.length >= 2) {
-  Bot.run({
-    command: "/checkJoinResume " + runId,
-    run_after: 3
   });
 }

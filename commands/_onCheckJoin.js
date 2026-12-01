@@ -36,24 +36,43 @@ var status = (options && options.result && options.result.status) ? options.resu
 var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
 var isVerified = isMember || (status !== "kicked" && hasJoinRequest(ch, user.telegramid));
 
-// Save atomic result for THIS channel index only (zero write contention)
+// Atomic per-channel result
 Bot.setProperty("v_res_" + runId + "_" + index, isVerified ? "1" : "0", "string");
 
-// Check if ALL parallel channel checks have finished
-var missingList = [];
-for (var k = 0; k < meta.count; k++) {
-  var res = (k === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + k);
+var waveEnd = meta.waveEnd || meta.count;
+
+// Wait until all parallel calls in the current wave have completed
+for (var w = 0; w < waveEnd; w++) {
+  var res = (w === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + w);
   if (!res) {
-    return; // Still waiting for remaining parallel channel checks
-  }
-  if (res === "0") {
-    missingList.push(meta.queue[k]);
+    return;
   }
 }
 
-// Single-completion lock for this runId
+// If more channels remain beyond this wave, launch next parallel wave in a fresh task (resets subcommand limit!)
+if (waveEnd < meta.count) {
+  var waveLockKey = "v_wave_" + runId + "_" + waveEnd;
+  if (Bot.getProperty(waveLockKey)) return;
+  Bot.setProperty(waveLockKey, true, "boolean");
+
+  Bot.run({
+    command: "/checkJoinResume " + runId + " " + waveEnd,
+    run_after: 1
+  });
+  return;
+}
+
+// Final completion lock
 if (Bot.getProperty("v_done_" + runId)) return;
 Bot.setProperty("v_done_" + runId, true, "boolean");
+
+var missingList = [];
+for (var k = 0; k < meta.count; k++) {
+  var finalRes = (k === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + k);
+  if (finalRes !== "1") {
+    missingList.push(meta.queue[k]);
+  }
+}
 
 var checkParam = meta.param || "none";
 
