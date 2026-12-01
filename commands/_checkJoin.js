@@ -12,52 +12,16 @@ CMD*/
 
 if (!user) return;
 
-if (request && request.data) {
-  try {
-    Api.deleteMessage({
-      chat_id: request.message.chat.id,
-      message_id: request.message.message_id
-    });
-  } catch (e) {}
-}
-
 if (request && request.id) {
   try {
-    Api.answerCallbackQuery({
-      callback_query_id: request.id,
-      text: "Checking membership..."
-    });
+    Api.answerCallbackQuery({ callback_query_id: request.id, text: "Checking membership..." });
   } catch (e) {}
 }
 
-function hasJoinRequest(chId, uId) {
-  var rId = chId ? chId.toString() : "";
-  var lId = rId.toLowerCase();
-  var cId = lId.replace("@", "");
-  var noPrefix = rId.replace(/^-100|^-/, "");
-  var withPrefix = "-100" + noPrefix;
-
-  return Bot.getProperty("join_req_" + rId + "_" + uId) ||
-         Bot.getProperty("join_req_" + lId + "_" + uId) ||
-         Bot.getProperty("join_req_@" + cId + "_" + uId) ||
-         Bot.getProperty("join_req_" + cId + "_" + uId) ||
-         Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
-         Bot.getProperty("join_req_" + withPrefix + "_" + uId);
-}
-
-function markChannelJoined(chId, uId) {
-  var rId = chId ? chId.toString() : "";
-  var lId = rId.toLowerCase();
-  var cId = lId.replace("@", "");
-  var noPrefix = rId.replace(/^-100|^-/, "");
-  var withPrefix = "-100" + noPrefix;
-
-  Bot.setProperty("user_joined_" + rId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + lId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_@" + cId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + cId + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + noPrefix + "_" + uId, true, "boolean");
-  Bot.setProperty("user_joined_" + withPrefix + "_" + uId, true, "boolean");
+if (request && request.data && request.message) {
+  try {
+    Api.deleteMessage({ chat_id: request.message.chat.id, message_id: request.message.message_id });
+  } catch (e) {}
 }
 
 var rawParams = (params && params.trim() !== "") ? params.trim() : "";
@@ -85,36 +49,37 @@ for (var i = 0; i < forceChannels.length; i++) {
       ch.expired = true;
       channelsModified = true;
     } else {
-      activeChannels.push(ch);
+      activeChannels.push({
+        id: ch.id,
+        name: ch.name || ch.id,
+        type: ch.type || "public",
+        link: ch.link || ""
+      });
     }
   }
 }
 if (channelsModified) {
-  try {
-    Bot.setProperty("forceChannels", forceChannels, "json");
-  } catch (e) {}
+  try { Bot.setProperty("forceChannels", forceChannels, "json"); } catch (e) {}
 }
 
-// Separate channels: Join Request Pending = VERIFIED immediately!
+function hasJoinRequest(chObj, uId) {
+  if (chObj.type === "public") return false;
+  var rId = chObj.id ? chObj.id.toString() : "";
+  var noPrefix = rId.replace(/^-100|^-/, "");
+  return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
+            Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+            Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
+}
+
 var channelsToVerify = [];
 for (var a = 0; a < activeChannels.length; a++) {
-  var aCh = activeChannels[a];
-  if (hasJoinRequest(aCh.id, user.telegramid)) {
-    // Valid Join Request is pending! Consider verification completed!
-    markChannelJoined(aCh.id, user.telegramid);
-  } else {
-    channelsToVerify.push(aCh);
+  if (!hasJoinRequest(activeChannels[a], user.telegramid)) {
+    channelsToVerify.push(activeChannels[a]);
   }
 }
 
-// If all channels are satisfied (either joined or join request pending), deliver immediately!
+// All channels satisfied immediately -> deliver file right away!
 if (channelsToVerify.length === 0) {
-  for (var m = 0; m < activeChannels.length; m++) {
-    markChannelJoined(activeChannels[m].id, user.telegramid);
-  }
-
-  Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
-
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
@@ -130,16 +95,21 @@ if (channelsToVerify.length === 0) {
   return;
 }
 
-// Queue remaining channels for live verification
-Bot.setProperty("live_verified_" + user.telegramid, "", "string");
-Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
+try {
+  Api.sendChatAction({ chat_id: user.telegramid, action: (checkParam && checkParam !== "none") ? "upload_document" : "typing" });
+} catch (e) {}
+
+if (Bot.getProperty("live_verified_" + user.telegramid)) {
+  Bot.setProperty("live_verified_" + user.telegramid, "", "string");
+}
+if (Bot.getProperty("verify_missing_" + user.telegramid, []).length > 0) {
+  Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
+}
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 
-// Check first channel live
-var firstChannel = channelsToVerify[0];
 Api.getChatMember({
-  chat_id: firstChannel.id,
+  chat_id: channelsToVerify[0].id,
   user_id: user.telegramid,
   on_result: "/onCheckJoin 0",
   on_error: "/onCheckJoin 0"

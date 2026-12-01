@@ -359,44 +359,8 @@ if (fileType === "text") {
   uniqueId = genFileId;
 }
 
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
+var botUsername = ((bot && bot.name) || Bot.getProperty("bot_username") || "bot").replace("@", "");
 var uniqueLink = "https://t.me/" + botUsername + "?start=" + genFileId;
-
-// Storage Channel Config
-var storageChannelId = Bot.getProperty("storageChannel", "-1004304151228");
-if (!storageChannelId || storageChannelId === "@https:" || storageChannelId.indexOf("https:") !== -1) {
-  storageChannelId = "-1004304151228";
-}
-
-// Backup to Storage Channel
-try {
-  var backupCaption = "📦 <b>New File Backup</b>\n" +
-    "<code>———————————————————————</code>\n" +
-    "📁 <b>Name:</b> <code>" + escapeHtml(fileName) + "</code>\n" +
-    "📊 <b>Size:</b> <code>" + escapeHtml(fileSize) + "</code>\n" +
-    "🏷️ <b>Type:</b> <code>" + escapeHtml(fileType.toUpperCase()) + "</code>\n" +
-    (incomingCaption ? ("📝 <b>Caption:</b> " + escapeHtml(incomingCaption.replace(/<[^>]+>/g, "").slice(0, 200)) + "\n") : "") +
-    "👤 <b>Uploaded by:</b> <code>#" + user.telegramid + "</code> (@" + escapeHtml(user.username || "None") + ")\n" +
-    "🔗 <b>Link:</b> " + escapeHtml(uniqueLink);
-
-  if (fileType === "text") {
-    Api.sendMessage({
-      chat_id: storageChannelId,
-      text: backupCaption + "\n\n📄 <b>Text Message:</b>\n" + incomingCaption,
-      parse_mode: "HTML"
-    });
-  } else if (fileType === "photo") {
-    Api.sendPhoto({ chat_id: storageChannelId, photo: fileId, caption: backupCaption, parse_mode: "HTML" });
-  } else if (fileType === "video") {
-    Api.sendVideo({ chat_id: storageChannelId, video: fileId, caption: backupCaption, parse_mode: "HTML" });
-  } else if (fileType === "animation") {
-    Api.sendAnimation({ chat_id: storageChannelId, animation: fileId, caption: backupCaption, parse_mode: "HTML" });
-  } else if (fileType === "audio" || fileType === "voice") {
-    Api.sendAudio({ chat_id: storageChannelId, audio: fileId, caption: backupCaption, parse_mode: "HTML" });
-  } else {
-    Api.sendDocument({ chat_id: storageChannelId, document: fileId, caption: backupCaption, parse_mode: "HTML" });
-  }
-} catch (err) {}
 
 // Build standard file record
 var fileRecord = {
@@ -423,79 +387,8 @@ var fileRecord = {
   uniqueLink: uniqueLink
 };
 
-// Save to Database
+// Save primary lookup record first & send Admin confirmation card immediately
 Bot.setProperty("file_" + genFileId, fileRecord, "json");
-Bot.setProperty("file_" + fileId, fileRecord, "json");
-Bot.setProperty("file_" + uniqueId, fileRecord, "json");
-Bot.setProperty(user.telegramid + "" + genFileId, fileRecord, "json");
-
-// Save to userFiles (capped at 100)
-var uFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
-if (!Array.isArray(uFiles)) uFiles = [];
-uFiles.unshift(fileRecord);
-if (uFiles.length > 100) uFiles = uFiles.slice(0, 100);
-Bot.setProperty("userFiles_" + user.telegramid, uFiles, "json");
-
-// Save to global uploads list for admin stats and export
-var allUploads = Bot.getProperty("uploads", []);
-if (!Array.isArray(allUploads)) allUploads = [];
-allUploads.unshift(fileRecord);
-if (allUploads.length > 500) allUploads = allUploads.slice(0, 500);
-Bot.setProperty("uploads", allUploads, "json");
-
-// Update total counters
-var totUp = (Bot.getProperty("total_uploads_count", 0) || 0) + 1;
-Bot.setProperty("total_uploads_count", totUp, "integer");
-var totSucc = (Bot.getProperty("total_successful_uploads", 0) || 0) + 1;
-Bot.setProperty("total_successful_uploads", totSucc, "integer");
-
-// Auto-post to Enabled Post Channels (error-isolated per channel)
-var postSummary = "";
-var isAutoPost = (Bot.getProperty("auto_post_enabled") !== false);
-if (isAutoPost) {
-  var postChannels = Bot.getProperty("postChannels", []);
-  if (Array.isArray(postChannels) && postChannels.length > 0) {
-    var enabledPC = [];
-    for (var pIdx = 0; pIdx < postChannels.length; pIdx++) {
-      if (postChannels[pIdx] && postChannels[pIdx].enabled !== false && postChannels[pIdx].id) {
-        enabledPC.push(postChannels[pIdx]);
-      }
-    }
-    if (enabledPC.length > 0) {
-      var pcCapSnippet = (fileRecord.caption && fileRecord.caption.length > 0) ? ("\n\n📝 " + fileRecord.caption.slice(0, 300)) : "";
-      var pcText = "📁 <b>" + escapeHtml(fileRecord.fileName) + "</b>\n" +
-        "<code>———————————————————————</code>\n" +
-        "🏷️ <b>Type:</b> <code>" + escapeHtml(fileRecord.fileType.toUpperCase()) + "</code> | 📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>" +
-        pcCapSnippet + "\n\n" +
-        "🔗 <b>Download Link:</b>\n<code>" + escapeHtml(uniqueLink) + "</code>";
-      var pcMarkup = {
-        inline_keyboard: [[{ text: "📥 Download File", url: uniqueLink, style: "primary" }]]
-      };
-      var pcSent = 0;
-      for (var cIdx = 0; cIdx < enabledPC.length; cIdx++) {
-        try {
-          Api.sendMessage({
-            chat_id: enabledPC[cIdx].id,
-            text: pcText,
-            parse_mode: "HTML",
-            reply_markup: pcMarkup
-          });
-          pcSent++;
-        } catch (errPc) {
-          try {
-            Api.sendMessage({
-              chat_id: enabledPC[cIdx].id,
-              text: pcText.replace(/<[^>]+>/g, ""),
-              reply_markup: pcMarkup
-            });
-            pcSent++;
-          } catch (errPc2) {}
-        }
-      }
-      postSummary = "📡 <b>Post Channels:</b> Posted to <b>" + pcSent + "/" + enabledPC.length + "</b> channels\n";
-    }
-  }
-}
 
 var cleanCaption = balanceTelegramHtml(fileRecord.caption, false);
 var captionDisplay = "";
@@ -511,8 +404,7 @@ var cardMsg = "✅ <b>" + (fileType === "text" ? "Text Post" : "File") + " Uploa
   "📦 <b>Name:</b> <code>" + escapeHtml(fileRecord.fileName) + "</code>\n" +
   "📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>\n" +
   "🏷️ <b>Type:</b> <code>" + escapeHtml(fileRecord.fileType.toUpperCase()) + "</code>\n" +
-  "📅 <b>Uploaded At:</b> <i>" + fileRecord.timestamp.slice(0, 19).replace('T', ' ') + "</i>\n" +
-  postSummary + "\n" +
+  "📅 <b>Uploaded At:</b> <i>" + fileRecord.timestamp.slice(0, 19).replace('T', ' ') + "</i>\n\n" +
   captionDisplay +
   "🔗 <b>Unique Sharing Link:</b>\n" +
   "<code>" + escapeHtml(uniqueLink) + "</code>";
@@ -538,3 +430,79 @@ Api.sendMessage({
   parse_mode: "HTML",
   reply_markup: { inline_keyboard: cardButtons }
 });
+
+// Post-response persistence: secondary indexes, storage backup & auto-post to enabled channels
+if (fileId && fileId !== genFileId) {
+  Bot.setProperty("file_" + fileId, fileRecord, "json");
+}
+
+var uFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
+if (!Array.isArray(uFiles)) uFiles = [];
+uFiles.unshift(fileRecord);
+if (uFiles.length > 100) uFiles = uFiles.slice(0, 100);
+Bot.setProperty("userFiles_" + user.telegramid, uFiles, "json");
+
+var allUploads = Bot.getProperty("uploads", []);
+if (!Array.isArray(allUploads)) allUploads = [];
+allUploads.unshift(fileRecord);
+if (allUploads.length > 500) allUploads = allUploads.slice(0, 500);
+Bot.setProperty("uploads", allUploads, "json");
+
+Bot.setProperty("total_uploads_count", (Bot.getProperty("total_uploads_count", 0) || 0) + 1, "integer");
+Bot.setProperty("total_successful_uploads", (Bot.getProperty("total_successful_uploads", 0) || 0) + 1, "integer");
+
+// Backup to Storage Channel
+var storageChannelId = Bot.getProperty("storageChannel", "-1004304151228");
+if (!storageChannelId || storageChannelId === "@https:" || storageChannelId.indexOf("https:") !== -1) {
+  storageChannelId = "-1004304151228";
+}
+try {
+  var backupCaption = "📦 <b>New File Backup</b>\n" +
+    "<code>———————————————————————</code>\n" +
+    "📁 <b>Name:</b> <code>" + escapeHtml(fileName) + "</code>\n" +
+    "📊 <b>Size:</b> <code>" + escapeHtml(fileSize) + "</code>\n" +
+    "🏷️ <b>Type:</b> <code>" + escapeHtml(fileType.toUpperCase()) + "</code>\n" +
+    (incomingCaption ? ("📝 <b>Caption:</b> " + escapeHtml(incomingCaption.replace(/<[^>]+>/g, "").slice(0, 200)) + "\n") : "") +
+    "👤 <b>Uploaded by:</b> <code>#" + user.telegramid + "</code> (@" + escapeHtml(user.username || "None") + ")\n" +
+    "🔗 <b>Link:</b> " + escapeHtml(uniqueLink);
+
+  if (fileType === "text") {
+    Api.sendMessage({ chat_id: storageChannelId, text: backupCaption + "\n\n📄 <b>Text Message:</b>\n" + incomingCaption, parse_mode: "HTML" });
+  } else if (fileType === "photo") {
+    Api.sendPhoto({ chat_id: storageChannelId, photo: fileId, caption: backupCaption, parse_mode: "HTML" });
+  } else if (fileType === "video") {
+    Api.sendVideo({ chat_id: storageChannelId, video: fileId, caption: backupCaption, parse_mode: "HTML" });
+  } else if (fileType === "animation") {
+    Api.sendAnimation({ chat_id: storageChannelId, animation: fileId, caption: backupCaption, parse_mode: "HTML" });
+  } else if (fileType === "audio" || fileType === "voice") {
+    Api.sendAudio({ chat_id: storageChannelId, audio: fileId, caption: backupCaption, parse_mode: "HTML" });
+  } else {
+    Api.sendDocument({ chat_id: storageChannelId, document: fileId, caption: backupCaption, parse_mode: "HTML" });
+  }
+} catch (err) {}
+
+// Auto-post to Enabled Post Channels (error-isolated per channel)
+if (Bot.getProperty("auto_post_enabled") !== false) {
+  var postChannels = Bot.getProperty("postChannels", []);
+  if (Array.isArray(postChannels) && postChannels.length > 0) {
+    var pcCapSnippet = (fileRecord.caption && fileRecord.caption.length > 0) ? ("\n\n📝 " + fileRecord.caption.slice(0, 300)) : "";
+    var pcText = "📁 <b>" + escapeHtml(fileRecord.fileName) + "</b>\n" +
+      "<code>———————————————————————</code>\n" +
+      "🏷️ <b>Type:</b> <code>" + escapeHtml(fileRecord.fileType.toUpperCase()) + "</code> | 📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>" +
+      pcCapSnippet + "\n\n" +
+      "🔗 <b>Download Link:</b>\n<code>" + escapeHtml(uniqueLink) + "</code>";
+    var pcMarkup = { inline_keyboard: [[{ text: "📥 Download File", url: uniqueLink, style: "primary" }]] };
+
+    for (var cIdx = 0; cIdx < postChannels.length; cIdx++) {
+      var pCh = postChannels[cIdx];
+      if (!pCh || pCh.enabled === false || !pCh.id) continue;
+      try {
+        Api.sendMessage({ chat_id: pCh.id, text: pcText, parse_mode: "HTML", reply_markup: pcMarkup });
+      } catch (errPc) {
+        try {
+          Api.sendMessage({ chat_id: pCh.id, text: pcText.replace(/<[^>]+>/g, ""), reply_markup: pcMarkup });
+        } catch (errPc2) {}
+      }
+    }
+  }
+}

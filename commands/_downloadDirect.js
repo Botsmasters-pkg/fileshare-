@@ -10,34 +10,36 @@
   group: 
 CMD*/
 
-if (!params) return;
+if (!params || !user) return;
 
-var isAdmin = (user && ((user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin));
-if (!isAdmin && user) {
-  var forceChannels = Bot.getProperty("forceChannels", []);
-  var nowTime = Date.now();
-  var activeChannels = [];
-  for (var fc = 0; fc < forceChannels.length; fc++) {
-    var fch = forceChannels[fc];
-    if (fch.enabled === false) continue;
-    if (!fch.id || fch.id.indexOf("/fc") !== -1 || (fch.link && fch.link.indexOf("/fc") !== -1)) continue;
-    if (!fch.expired && (fch.expiryTime <= 0 || nowTime < fch.expiryTime)) {
-      activeChannels.push(fch);
+// Fast-path: Skip redundant DB reads when already live-verified in this execution chain
+if (!(options && options.verified === true)) {
+  var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
+  if (!isAdmin) {
+    var forceChannels = Bot.getProperty("forceChannels", []);
+    var nowTime = Date.now();
+    var hasActiveChannels = false;
+    for (var fc = 0; fc < forceChannels.length; fc++) {
+      var fch = forceChannels[fc];
+      if (!fch || fch.enabled === false) continue;
+      if (!fch.id || fch.id.indexOf("/fc") !== -1 || (fch.link && fch.link.indexOf("/fc") !== -1)) continue;
+      if (!fch.expired && (fch.expiryTime <= 0 || nowTime < fch.expiryTime)) {
+        hasActiveChannels = true;
+        break;
+      }
     }
-  }
-  if (activeChannels.length > 0) {
-    var token = Bot.getProperty("live_verified_" + user.telegramid);
-    var isRecentlyVerified = (options && options.verified === true) || (token === "verified");
-    if (!isRecentlyVerified) {
-      Api.sendMessage({
-        chat_id: user.telegramid,
-        text: "⚠️ <b>Membership Verification Required</b>\n<code>———————————————————————</code>\n\nPlease open the shared link to verify your channel membership before downloading.",
-        parse_mode: "HTML"
-      });
-      return;
+    if (hasActiveChannels) {
+      var token = Bot.getProperty("live_verified_" + user.telegramid);
+      if (token !== "verified") {
+        Api.sendMessage({
+          chat_id: user.telegramid,
+          text: "⚠️ <b>Membership Verification Required</b>\n<code>———————————————————————</code>\n\nPlease open the shared link to verify your channel membership before downloading.",
+          parse_mode: "HTML"
+        });
+        return;
+      }
+      Bot.setProperty("live_verified_" + user.telegramid, "", "string");
     }
-    // Consume one-time live verification token
-    Bot.setProperty("live_verified_" + user.telegramid, "", "string");
   }
 }
 
@@ -128,13 +130,89 @@ var targetUniqueId = (file && (file.fileUniqueId || file.file_unique_id)) ? (fil
 var targetFileName = (file && (file.fileName || file.file_name)) ? (file.fileName || file.file_name) : "File";
 var targetFileType = (file && file.fileType) ? file.fileType : "document";
 
-// Full Name & Username Auto-Detection
+// DELIVERY-FIRST: Send media immediately after 1 DB read so user receives file in <1s!
+var botUsername = ((bot && bot.name) || Bot.getProperty("bot_username") || "bot").replace("@", "");
+var rawFileCap = (file && file.caption && file.caption.trim() !== "") ? file.caption.trim() : "";
+var cleanCaption = balanceTelegramHtml(rawFileCap, true);
+
+var caption = "";
+if (cleanCaption) {
+  caption += cleanCaption + "\n\n<code>———————————————————————</code>\n";
+}
+caption += "📦 <b>Name:</b> <code>" + escapeHtml(targetFileName) + "</code>\n" +
+  (file && file.fileSize ? ("📊 <b>Size:</b> " + escapeHtml(file.fileSize) + "\n\n") : "\n") +
+  "🤖 <i>Downloaded via <a href=\"https://t.me/" + escapeHtml(botUsername) + "\">@" + escapeHtml(botUsername) + "</a></i>";
+
+caption = balanceTelegramHtml(caption, true);
+
+function sendMediaWithFallback(type, p) {
+  try {
+    if (type === "photo") {
+      Api.sendPhoto(p);
+    } else if (type === "video") {
+      Api.sendVideo(p);
+    } else if (type === "animation" || type === "gif") {
+      Api.sendAnimation(p);
+    } else if (type === "voice") {
+      Api.sendVoice(p);
+    } else if (type === "audio") {
+      Api.sendAudio(p);
+    } else {
+      Api.sendDocument(p);
+    }
+  } catch (err) {
+    try {
+      var plainParams = {};
+      for (var k in p) {
+        if (p.hasOwnProperty(k)) plainParams[k] = p[k];
+      }
+      delete plainParams.parse_mode;
+      if (plainParams.caption) {
+        plainParams.caption = plainParams.caption.replace(/<[^>]+>/g, "");
+      }
+      if (type === "photo") {
+        Api.sendPhoto(plainParams);
+      } else if (type === "video") {
+        Api.sendVideo(plainParams);
+      } else if (type === "animation" || type === "gif") {
+        Api.sendAnimation(plainParams);
+      } else if (type === "voice") {
+        Api.sendVoice(plainParams);
+      } else if (type === "audio") {
+        Api.sendAudio(plainParams);
+      } else {
+        Api.sendDocument(plainParams);
+      }
+    } catch (e2) {}
+  }
+}
+
+if (targetFileType === "text") {
+  var deliverText = (file && (file.textContent || file.caption)) ? (file.textContent || file.caption) : (targetFileName || "");
+  try {
+    Api.sendMessage({ chat_id: user.telegramid, text: deliverText, parse_mode: "HTML" });
+  } catch (err) {
+    Api.sendMessage({ chat_id: user.telegramid, text: deliverText.replace(/<[^>]+>/g, "") });
+  }
+} else if (targetFileType === "photo") {
+  sendMediaWithFallback("photo", { chat_id: user.telegramid, photo: targetFileId, caption: caption, parse_mode: "HTML" });
+} else if (targetFileType === "video") {
+  sendMediaWithFallback("video", { chat_id: user.telegramid, video: targetFileId, caption: caption, parse_mode: "HTML" });
+} else if (targetFileType === "animation" || targetFileType === "gif") {
+  sendMediaWithFallback("animation", { chat_id: user.telegramid, animation: targetFileId, caption: caption, parse_mode: "HTML" });
+} else if (targetFileType === "voice") {
+  sendMediaWithFallback("voice", { chat_id: user.telegramid, voice: targetFileId, caption: caption, parse_mode: "HTML" });
+} else if (targetFileType === "audio") {
+  sendMediaWithFallback("audio", { chat_id: user.telegramid, audio: targetFileId, caption: caption, parse_mode: "HTML" });
+} else {
+  sendMediaWithFallback("document", { chat_id: user.telegramid, document: targetFileId, caption: caption, parse_mode: "HTML" });
+}
+
+// POST-DELIVERY TRACKING: Run Unique Download Tracking & History AFTER file has been delivered
 var uFirst = user.first_name || "";
 var uLast = user.last_name || "";
 var uFull = (uFirst + (uLast ? (" " + uLast) : "")).trim() || "User";
-var uHandle = user.username ? ("@" + user.username) : "";
 
-// Log unique download tracking & separate download history safely (concurrency-safe)
 try {
   var trafficKey = (file && (file.uniqueKey || file.fileUniqueId || file.file_unique_id)) ? (file.uniqueKey || file.fileUniqueId || file.file_unique_id) : targetId;
   var isoNow = new Date().toISOString();
@@ -143,7 +221,6 @@ try {
   var displayTime = datePart + " " + timePart;
   var firstOnly = uFirst || uFull;
 
-  // 1. Atomic per-(file, user) record prevents race conditions and counts exact downloads per user for this file
   var perUserKey = "dl_user_" + trafficKey + "_" + user.telegramid;
   var perUserRec = Bot.getProperty(perUserKey);
   var isNewUniqueForFile = (!perUserRec || typeof perUserRec !== "object");
@@ -167,9 +244,7 @@ try {
   }
   Bot.setProperty(perUserKey, perUserRec, "json");
 
-  // Track user's overall download activity for User Management
-  var uTotalDl = (Bot.getProperty("user_dl_count_" + user.telegramid, 0) || 0) + 1;
-  Bot.setProperty("user_dl_count_" + user.telegramid, uTotalDl, "integer");
+  Bot.setProperty("user_dl_count_" + user.telegramid, (Bot.getProperty("user_dl_count_" + user.telegramid, 0) || 0) + 1, "integer");
   if (isNewUniqueForFile) {
     var uDlFiles = Bot.getProperty("user_dl_files_" + user.telegramid, []);
     if (!Array.isArray(uDlFiles)) uDlFiles = [];
@@ -178,11 +253,9 @@ try {
       if (uDlFiles.length > 500) uDlFiles = uDlFiles.slice(-500);
       Bot.setProperty("user_dl_files_" + user.telegramid, uDlFiles, "json");
     }
-    var gUnique = (Bot.getProperty("total_unique_downloads_count", 0) || 0) + 1;
-    Bot.setProperty("total_unique_downloads_count", gUnique, "integer");
+    Bot.setProperty("total_unique_downloads_count", (Bot.getProperty("total_unique_downloads_count", 0) || 0) + 1, "integer");
   }
 
-  // 2. Per-file aggregate traffic (Unique Users list + separate Download History)
   var traffic = Bot.getProperty("traffic_" + trafficKey, { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] });
   if (!traffic || typeof traffic !== "object") {
     traffic = { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] };
@@ -249,10 +322,7 @@ try {
   }
 
   Bot.setProperty("traffic_" + trafficKey, traffic, "json");
-
-  // 3. Global Download History & counter
-  var totalDownloads = (Bot.getProperty("total_downloads_count", 0) || 0) + 1;
-  Bot.setProperty("total_downloads_count", totalDownloads, "integer");
+  Bot.setProperty("total_downloads_count", (Bot.getProperty("total_downloads_count", 0) || 0) + 1, "integer");
 
   var downloadLogs = Bot.getProperty("downloadLogs", []);
   if (!Array.isArray(downloadLogs)) { downloadLogs = []; }
@@ -273,91 +343,3 @@ try {
   }
   Bot.setProperty("downloadLogs", downloadLogs, "json");
 } catch (logErr) {}
-
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-
-// Send File according to media type with balanced HTML and fallback
-var rawFileCap = (file && file.caption && file.caption.trim() !== "") ? file.caption.trim() : "";
-var cleanCaption = balanceTelegramHtml(rawFileCap, true);
-
-var caption = "";
-if (cleanCaption) {
-  caption += cleanCaption + "\n\n<code>———————————————————————</code>\n";
-}
-caption += "📦 <b>Name:</b> <code>" + escapeHtml(targetFileName) + "</code>\n" +
-  (file && file.fileSize ? ("📊 <b>Size:</b> " + escapeHtml(file.fileSize) + "\n\n") : "\n") +
-  "🤖 <i>Downloaded via <a href=\"https://t.me/" + escapeHtml(botUsername) + "\">@" + escapeHtml(botUsername) + "</a></i>";
-
-caption = balanceTelegramHtml(caption, true);
-
-function sendMediaWithFallback(type, p) {
-  try {
-    if (type === "photo") {
-      Api.sendPhoto(p);
-    } else if (type === "video") {
-      Api.sendVideo(p);
-    } else if (type === "animation" || type === "gif") {
-      Api.sendAnimation(p);
-    } else if (type === "voice") {
-      Api.sendVoice(p);
-    } else if (type === "audio") {
-      Api.sendAudio(p);
-    } else {
-      Api.sendDocument(p);
-    }
-  } catch (err) {
-    // Fallback: If Telegram rejects HTML formatting in caption, send with plain caption so user ALWAYS receives the file!
-    try {
-      var plainParams = {};
-      for (var k in p) {
-        if (p.hasOwnProperty(k)) plainParams[k] = p[k];
-      }
-      delete plainParams.parse_mode;
-      if (plainParams.caption) {
-        plainParams.caption = plainParams.caption.replace(/<[^>]+>/g, "");
-      }
-      if (type === "photo") {
-        Api.sendPhoto(plainParams);
-      } else if (type === "video") {
-        Api.sendVideo(plainParams);
-      } else if (type === "animation" || type === "gif") {
-        Api.sendAnimation(plainParams);
-      } else if (type === "voice") {
-        Api.sendVoice(plainParams);
-      } else if (type === "audio") {
-        Api.sendAudio(plainParams);
-      } else {
-        Api.sendDocument(plainParams);
-      }
-    } catch (e2) {}
-  }
-}
-
-if (targetFileType === "text") {
-  var deliverText = (file && (file.textContent || file.caption)) ? (file.textContent || file.caption) : (targetFileName || "");
-  try {
-    Api.sendMessage({
-      chat_id: user.telegramid,
-      text: deliverText,
-      parse_mode: "HTML"
-    });
-  } catch (err) {
-    var plainText = deliverText.replace(/<[^>]+>/g, "");
-    Api.sendMessage({
-      chat_id: user.telegramid,
-      text: plainText
-    });
-  }
-} else if (targetFileType === "photo") {
-  sendMediaWithFallback("photo", { chat_id: user.telegramid, photo: targetFileId, caption: caption, parse_mode: "HTML" });
-} else if (targetFileType === "video") {
-  sendMediaWithFallback("video", { chat_id: user.telegramid, video: targetFileId, caption: caption, parse_mode: "HTML" });
-} else if (targetFileType === "animation" || targetFileType === "gif") {
-  sendMediaWithFallback("animation", { chat_id: user.telegramid, animation: targetFileId, caption: caption, parse_mode: "HTML" });
-} else if (targetFileType === "voice") {
-  sendMediaWithFallback("voice", { chat_id: user.telegramid, voice: targetFileId, caption: caption, parse_mode: "HTML" });
-} else if (targetFileType === "audio") {
-  sendMediaWithFallback("audio", { chat_id: user.telegramid, audio: targetFileId, caption: caption, parse_mode: "HTML" });
-} else {
-  sendMediaWithFallback("document", { chat_id: user.telegramid, document: targetFileId, caption: caption, parse_mode: "HTML" });
-}
