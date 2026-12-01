@@ -360,10 +360,23 @@ if (fileType === "text") {
 }
 
 var curBotId = (bot && bot.id) ? bot.id : 0;
-if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId)) {
-  try { Api.getMe({ on_result: "/onGetBotUsername" }); } catch (e) {}
+var rawBotUser = Bot.getProperty("bot_username");
+if (bot && bot.name && rawBotUser === bot.name && curBotId && !Bot.getProperty("bot_username_verified_" + curBotId)) {
+  rawBotUser = null;
 }
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
+if (!rawBotUser || (curBotId && !Bot.getProperty("bot_username_verified_" + curBotId))) {
+  if (bot && bot.username) {
+    rawBotUser = bot.username.replace("@", "").trim();
+    Bot.setProperty("bot_username", rawBotUser, "string");
+    if (curBotId) {
+      Bot.setProperty("bb_bot_id", curBotId, "integer");
+      Bot.setProperty("bot_username_verified_" + curBotId, true, "boolean");
+    }
+  } else {
+    try { Api.getMe({ on_result: "/onGetBotUsername" }); } catch (e) {}
+  }
+}
+var botUsername = (rawBotUser || (bot && bot.username) || (bot && bot.name) || "bot").replace("@", "");
 var uniqueLink = "https://t.me/" + botUsername + "?start=" + genFileId;
 
 // Build standard file record

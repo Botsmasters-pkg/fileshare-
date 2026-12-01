@@ -106,8 +106,9 @@ var uniqueUsersCount = (typeof traffic.uniqueCount === "number") ? traffic.uniqu
 })() : (traffic.count || 0));
 var totalDownloadsCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uniqueUsersCount;
 
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-var uniqueLink = "https://t.me/" + botUsername + "?start=" + uniqueId;
+var verifiedBotUser = Bot.getProperty("bot_username") || (bot && bot.username);
+var botUsername = (verifiedBotUser || (bot && bot.name) || "bot").replace("@", "");
+var uniqueLink = verifiedBotUser ? ("https://t.me/" + botUsername + "?start=" + uniqueId) : (file.uniqueLink || ("https://t.me/" + botUsername + "?start=" + uniqueId));
 var fType = (file.fileType || file.mimeType || "document").toUpperCase();
 
 var cleanCaption = balanceTelegramHtml(file.caption, false);

@@ -114,23 +114,23 @@ var txt = "<b>📂 My Files</b> (Total: " + myFiles.length + " | Page " + page +
   "<code>———————————————————————</code>\n\n";
 
 var inlkey = [];
-var activeBotUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 
 for (var i = 0; i < pageFiles.length; i++) {
   var file = pageFiles[i];
   var globalIndex = startIndex + i + 1;
   var itemKey = file.uniqueKey || file.fileUniqueId;
+  var activeBotUser = (Bot.getProperty("bot_username") || (bot && bot.username) || "").replace("@", "");
+  var displayLink = activeBotUser ? ("https://t.me/" + activeBotUser + "?start=" + itemKey) : (file.uniqueLink || "");
   var traffic = Bot.getProperty("traffic_" + itemKey, { count: 0, uniqueCount: 0, totalDownloads: 0 });
   var uCount = (typeof traffic.uniqueCount === "number") ? traffic.uniqueCount : (traffic.count || 0);
   var tCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uCount;
   var fType = (file.fileType || "document").toUpperCase();
   var uDate = file.timestamp ? file.timestamp.slice(0, 10) : "N/A";
-  var activeLink = "https://t.me/" + activeBotUsername + "?start=" + itemKey;
 
   txt += "<b>" + globalIndex + ". " + escapeHtml(file.fileName) + "</b>\n";
   txt += "• Type: <code>" + escapeHtml(fType) + "</code> | Size: <code>" + escapeHtml(file.fileSize || "N/A") + "</code> | Date: <i>" + escapeHtml(uDate) + "</i>\n";
   txt += "• Unique Users: <b>" + uCount + "</b> | Total Downloads: <b>" + tCount + "</b>\n";
-  txt += "• Link: <code>" + escapeHtml(activeLink) + "</code>\n\n";
+  txt += "• Link: <code>" + escapeHtml(displayLink) + "</code>\n\n";
 
   var shortName = file.fileName.length > 16 ? (file.fileName.slice(0, 16) + "...") : file.fileName;
   inlkey.push([

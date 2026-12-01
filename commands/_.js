@@ -51,16 +51,22 @@ if (request && request.chat_member) {
 
 if (!user) return;
 
-// Auto-detect real Telegram @username dynamically via Api.getMe (never overwrite with BB project name)
+// Auto-detect real Telegram @username automatically if missing or unverified for current bot
 var curBotId = (bot && bot.id) ? bot.id : 0;
-if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId) || !Bot.getProperty("bot_username")) {
-  if (curBotId && Bot.getProperty("bb_bot_id") != curBotId) {
-    Bot.setProperty("bot_username", null);
-    Bot.setProperty("bb_bot_id", curBotId, "integer");
+var cachedUser = Bot.getProperty("bot_username");
+if (!cachedUser || (curBotId && !Bot.getProperty("bot_username_verified_" + curBotId))) {
+  if (bot && bot.username) {
+    Bot.setProperty("bot_username", bot.username.replace("@", "").trim(), "string");
+    if (curBotId) {
+      Bot.setProperty("bb_bot_id", curBotId, "integer");
+      Bot.setProperty("bot_username_verified_" + curBotId, true, "boolean");
+    }
+  } else {
+    if (bot && bot.name && cachedUser === bot.name) {
+      Bot.setProperty("bot_username", null);
+    }
+    try { Api.getMe({ on_result: "/onGetBotUsername" }); } catch (e) {}
   }
-  try {
-    Api.getMe({ on_result: "/onGetBotUsername" });
-  } catch (e) {}
 }
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;

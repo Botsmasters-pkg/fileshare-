@@ -14,16 +14,30 @@ if (!user) return;
 
 var rawStartParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
 
-// Auto-detect real Telegram @username via Api.getMe when new/cloned bot or missing getMe source
+// Auto-detect real Telegram @username automatically (never confuse project bot.name with Telegram username!)
 var curBotId = (bot && bot.id) ? bot.id : 0;
-if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId) || !Bot.getProperty("bot_username")) {
-  if (curBotId && Bot.getProperty("bb_bot_id") != curBotId) {
-    Bot.setProperty("bot_username", null);
-    Bot.setProperty("bb_bot_id", curBotId, "integer");
+var savedBotId = Bot.getProperty("bb_bot_id");
+var cachedUser = Bot.getProperty("bot_username");
+var isVerifiedForBot = curBotId ? Bot.getProperty("bot_username_verified_" + curBotId) : !!cachedUser;
+
+if (!cachedUser || (curBotId && savedBotId != curBotId) || !isVerifiedForBot) {
+  if (bot && bot.username) {
+    Bot.setProperty("bot_username", bot.username.replace("@", "").trim(), "string");
+    if (curBotId) {
+      Bot.setProperty("bb_bot_id", curBotId, "integer");
+      Bot.setProperty("bot_username_verified_" + curBotId, true, "boolean");
+    }
+  } else {
+    if (curBotId && savedBotId != curBotId) {
+      Bot.setProperty("bot_username", null);
+      Bot.setProperty("bb_bot_id", curBotId, "integer");
+    } else if (bot && bot.name && cachedUser === bot.name && !isVerifiedForBot) {
+      Bot.setProperty("bot_username", null);
+    }
+    try {
+      Api.getMe({ on_result: "/onGetBotUsername" });
+    } catch (e) {}
   }
-  try {
-    Api.getMe({ on_result: "/onGetBotUsername" });
-  } catch (e) {}
 }
 
 // Fast user tracking (only sync userInfo on first visit or plain /start)

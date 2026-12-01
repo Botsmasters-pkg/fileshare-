@@ -26,7 +26,7 @@ function escapeHtml(str) {
 Bot.setProperty("admin_state_" + user.telegramid, "", "string");
 
 var storageChannel = Bot.getProperty("storageChannel", "-1004304151228");
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
+var botUsername = (Bot.getProperty("bot_username") || (bot && bot.username) || (bot && bot.name) || "bot").replace("@", "");
 
 var msg = "⚙️ <b>Bot Settings</b>\n" +
   "<code>———————————————————————</code>\n\n" +

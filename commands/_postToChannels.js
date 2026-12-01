@@ -49,8 +49,9 @@ if (enabledChannels.length === 0) {
   return;
 }
 
-var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-var shareLink = "https://t.me/" + botUsername + "?start=" + (file.uniqueKey || targetKey);
+var verifiedBotUser = Bot.getProperty("bot_username") || (bot && bot.username);
+var botUsername = (verifiedBotUser || (bot && bot.name) || "bot").replace("@", "");
+var shareLink = verifiedBotUser ? ("https://t.me/" + botUsername + "?start=" + (file.uniqueKey || targetKey)) : (file.uniqueLink || ("https://t.me/" + botUsername + "?start=" + (file.uniqueKey || targetKey)));
 var fName = file.fileName || "File";
 var fType = (file.fileType || "document").toUpperCase();
 var fSize = file.fileSize || "N/A";
