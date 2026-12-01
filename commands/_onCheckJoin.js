@@ -10,13 +10,18 @@
   group: 
 CMD*/
 
-if (!user) return;
+if (!user || !params) return;
 
-var index = parseInt((params || "0").trim());
-var queue = Bot.getProperty("verify_queue_" + user.telegramid, []);
-var ch = queue[index];
+var parts = params.trim().split(/\s+/);
+var runId = parts[0];
+var index = parseInt(parts[1] || "0");
 
-if (!ch) return;
+var meta = Bot.getProperty("v_meta_" + user.telegramid);
+if (!meta || meta.runId !== runId || !Array.isArray(meta.queue) || !meta.queue[index]) {
+  return;
+}
+
+var ch = meta.queue[index];
 
 function hasJoinRequest(chObj, uId) {
   if (chObj.type === "public") return false;
@@ -31,50 +36,27 @@ var status = (options && options.result && options.result.status) ? options.resu
 var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
 var isVerified = isMember || (status !== "kicked" && hasJoinRequest(ch, user.telegramid));
 
-var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
-var missingList = Bot.getProperty("verify_missing_" + user.telegramid, []);
-if (!Array.isArray(missingList)) { missingList = []; }
+// Save atomic result for THIS channel index only (zero write contention)
+Bot.setProperty("v_res_" + runId + "_" + index, isVerified ? "1" : "0", "string");
 
-if (!isVerified) {
-  var alreadyAdded = false;
-  for (var mIdx = 0; mIdx < missingList.length; mIdx++) {
-    if (missingList[mIdx] && missingList[mIdx].id === ch.id) {
-      alreadyAdded = true;
-      break;
-    }
+// Check if ALL parallel channel checks have finished
+var missingList = [];
+for (var k = 0; k < meta.count; k++) {
+  var res = (k === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + k);
+  if (!res) {
+    return; // Still waiting for remaining parallel channel checks
   }
-  if (!alreadyAdded) {
-    missingList.push(ch);
-    Bot.setProperty("verify_missing_" + user.telegramid, missingList, "json");
+  if (res === "0") {
+    missingList.push(meta.queue[k]);
   }
 }
 
-// Check next remaining channel
-var nextIndex = index + 1;
-while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex], user.telegramid)) {
-  nextIndex++;
-}
+// Single-completion lock for this runId
+if (Bot.getProperty("v_done_" + runId)) return;
+Bot.setProperty("v_done_" + runId, true, "boolean");
 
-if (nextIndex < queue.length) {
-  // Break execution chain only every 3 API checks (0,1,2 run inline with ZERO run_after delay!)
-  if (nextIndex >= 3 && nextIndex % 3 === 0) {
-    Bot.run({
-      command: "/checkJoinResume " + nextIndex,
-      run_after: 1
-    });
-    return;
-  }
+var checkParam = meta.param || "none";
 
-  Api.getChatMember({
-    chat_id: queue[nextIndex].id,
-    user_id: user.telegramid,
-    on_result: "/onCheckJoin " + nextIndex,
-    on_error: "/onCheckJoin " + nextIndex
-  });
-  return;
-}
-
-// All enabled channels have been checked live!
 if (missingList.length > 0) {
   if (checkParam && checkParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
@@ -119,7 +101,7 @@ if (missingList.length > 0) {
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
+  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true, runId: runId });
 } else {
   Api.sendMessage({
     chat_id: user.telegramid,

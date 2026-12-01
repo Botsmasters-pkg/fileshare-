@@ -10,38 +10,29 @@
   group: 
 CMD*/
 
-if (!user) return;
+if (!user || !params) return;
 
-function hasJoinRequest(chObj, uId) {
-  if (chObj.type === "public") return false;
-  var rId = chObj.id ? chObj.id.toString() : "";
-  var noPrefix = rId.replace(/^-100|^-/, "");
-  return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
-            Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
-            Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
+var runId = params.trim().split(/\s+/)[0];
+
+// Fast exit when parallel callbacks already completed (99.9% of runs)
+if (Bot.getProperty("v_done_" + runId)) return;
+
+var meta = Bot.getProperty("v_meta_" + user.telegramid);
+if (!meta || meta.runId !== runId || !Array.isArray(meta.queue)) return;
+
+var missingList = [];
+for (var k = 0; k < meta.count; k++) {
+  var res = Bot.getProperty("v_res_" + runId + "_" + k);
+  // Fail safely: if any API callback still hasn't returned, treat that channel as unverified
+  if (res !== "1") {
+    missingList.push(meta.queue[k]);
+  }
 }
 
-var parts = (params || "").split(" ");
-var nextIndex = parseInt(parts[0] || "0");
-var queue = Bot.getProperty("verify_queue_" + user.telegramid, []);
+if (Bot.getProperty("v_done_" + runId)) return;
+Bot.setProperty("v_done_" + runId, true, "boolean");
 
-while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex], user.telegramid)) {
-  nextIndex++;
-}
-
-if (nextIndex < queue.length) {
-  Api.getChatMember({
-    chat_id: queue[nextIndex].id,
-    user_id: user.telegramid,
-    on_result: "/onCheckJoin " + nextIndex,
-    on_error: "/onCheckJoin " + nextIndex
-  });
-  return;
-}
-
-var missingList = Bot.getProperty("verify_missing_" + user.telegramid, []);
-if (!Array.isArray(missingList)) { missingList = []; }
-var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
+var checkParam = meta.param || "none";
 
 if (missingList.length > 0) {
   if (checkParam && checkParam !== "none") {
@@ -85,7 +76,7 @@ if (missingList.length > 0) {
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
+  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true, runId: runId });
 } else {
   Api.sendMessage({
     chat_id: user.telegramid,

@@ -14,12 +14,11 @@ if (!user) return;
 
 var rawStartParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
 
-// Fast Bot username cache without unnecessary DB writes
 if (bot && bot.name && !Bot.getProperty("bot_username")) {
   Bot.setProperty("bot_username", bot.name, "string");
 }
 
-// High-speed user tracking (skip redundant userInfo DB reads when returning user opens a file link)
+// Fast user tracking (only sync userInfo on first visit or plain /start)
 var isUserRecorded = Bot.getProperty("user_seen_" + user.telegramid);
 if (!isUserRecorded || !rawStartParam) {
   var uFirst = user.first_name || "";
@@ -59,7 +58,6 @@ if (!isUserRecorded || !rawStartParam) {
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
 
-// Fast Admin path
 if (isAdmin) {
   if (rawStartParam) {
     Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
@@ -69,7 +67,6 @@ if (isAdmin) {
   return;
 }
 
-// Non-Admin: Check Force Channels Active list (skip DB write unless expiry changed)
 var forceChannels = Bot.getProperty("forceChannels", []);
 if (!Array.isArray(forceChannels) || forceChannels.length === 0) {
   if (rawStartParam) {
@@ -111,7 +108,6 @@ if (channelsModified) {
   try { Bot.setProperty("forceChannels", forceChannels, "json"); } catch (e) {}
 }
 
-// No active Force Join channels -> deliver instantly!
 if (activeChannels.length === 0) {
   if (rawStartParam) {
     Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
@@ -121,7 +117,6 @@ if (activeChannels.length === 0) {
   return;
 }
 
-// Fast join request check (0 DB reads for public channels, max 2-3 reads for private/request channels)
 function hasJoinRequest(chObj, uId) {
   if (chObj.type === "public") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
@@ -138,7 +133,6 @@ for (var a = 0; a < activeChannels.length; a++) {
   }
 }
 
-// All channels satisfied via valid pending join requests -> deliver instantly!
 if (channelsToVerify.length === 0) {
   if (rawStartParam) {
     Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
@@ -153,26 +147,32 @@ if (channelsToVerify.length === 0) {
   return;
 }
 
-// Show immediate typing feedback while checking Telegram membership live
 try {
   Api.sendChatAction({ chat_id: user.telegramid, action: rawStartParam ? "upload_document" : "typing" });
 } catch (e) {}
 
-// Prepare minimal queue & invalidate previous live verification only if set
-if (Bot.getProperty("live_verified_" + user.telegramid)) {
-  Bot.setProperty("live_verified_" + user.telegramid, "", "string");
-}
-if (Bot.getProperty("verify_missing_" + user.telegramid, []).length > 0) {
-  Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
-}
-Bot.setProperty("pending_file_" + user.telegramid, rawStartParam || "", "string");
-Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
-Bot.setProperty("verify_param_" + user.telegramid, rawStartParam || "none", "string");
+// Parallel Force Join Verification Fan-Out (all channels checked simultaneously in 1 wave!)
+var runId = Date.now().toString(36) + "_" + Math.floor(Math.random() * 100000);
+Bot.setProperty("v_meta_" + user.telegramid, {
+  runId: runId,
+  count: channelsToVerify.length,
+  param: rawStartParam || "none",
+  queue: channelsToVerify
+}, "json");
 
-// Check first channel live
-Api.getChatMember({
-  chat_id: channelsToVerify[0].id,
-  user_id: user.telegramid,
-  on_result: "/onCheckJoin 0",
-  on_error: "/onCheckJoin 0"
-});
+for (var idx = 0; idx < channelsToVerify.length; idx++) {
+  Api.getChatMember({
+    chat_id: channelsToVerify[idx].id,
+    user_id: user.telegramid,
+    on_result: "/onCheckJoin " + runId + " " + idx,
+    on_error: "/onCheckJoin " + runId + " " + idx
+  });
+}
+
+// Invisible 3s watchdog only if multiple channels ran in parallel (no-op when already completed)
+if (channelsToVerify.length >= 2) {
+  Bot.run({
+    command: "/checkJoinResume " + runId,
+    run_after: 3
+  });
+}
