@@ -26,6 +26,11 @@ if (!isAdmin) {
 Bot.setProperty("admin_state_" + user.telegramid, "", "string");
 Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
 
+var curBotId = (bot && bot.id) ? bot.id : 0;
+if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId)) {
+  try { Api.getMe({ on_result: "/onGetBotUsername" }); } catch (e) {}
+}
+
 var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 
 function escapeHtml(str) {

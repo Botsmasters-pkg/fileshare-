@@ -50,7 +50,7 @@ if (enabledChannels.length === 0) {
 }
 
 var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-var shareLink = file.uniqueLink || ("https://t.me/" + botUsername + "?start=" + (file.uniqueKey || targetKey));
+var shareLink = "https://t.me/" + botUsername + "?start=" + (file.uniqueKey || targetKey);
 var fName = file.fileName || "File";
 var fType = (file.fileType || "document").toUpperCase();
 var fSize = file.fileSize || "N/A";

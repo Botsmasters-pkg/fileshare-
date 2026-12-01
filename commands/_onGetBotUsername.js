@@ -13,6 +13,7 @@ CMD*/
 if (options && options.result && options.result.username) {
   var realUsername = options.result.username.replace("@", "").trim();
   Bot.setProperty("bot_username", realUsername, "string");
+  Bot.setProperty("bot_username_source", "getMe", "string");
   Bot.setProperty("bot_id", options.result.id.toString(), "string");
   if (options.result.first_name) {
     Bot.setProperty("bot_first_name", options.result.first_name, "string");

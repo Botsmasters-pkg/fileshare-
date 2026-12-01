@@ -14,8 +14,16 @@ if (!user) return;
 
 var rawStartParam = (params && params.trim() !== "" && params.trim() !== "none") ? params.trim() : "";
 
-if (bot && bot.name && !Bot.getProperty("bot_username")) {
-  Bot.setProperty("bot_username", bot.name, "string");
+// Auto-detect real Telegram @username via Api.getMe when new/cloned bot or missing getMe source
+var curBotId = (bot && bot.id) ? bot.id : 0;
+if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId) || !Bot.getProperty("bot_username")) {
+  if (curBotId && Bot.getProperty("bb_bot_id") != curBotId) {
+    Bot.setProperty("bot_username", null);
+    Bot.setProperty("bb_bot_id", curBotId, "integer");
+  }
+  try {
+    Api.getMe({ on_result: "/onGetBotUsername" });
+  } catch (e) {}
 }
 
 // Fast user tracking (only sync userInfo on first visit or plain /start)

@@ -359,7 +359,11 @@ if (fileType === "text") {
   uniqueId = genFileId;
 }
 
-var botUsername = ((bot && bot.name) || Bot.getProperty("bot_username") || "bot").replace("@", "");
+var curBotId = (bot && bot.id) ? bot.id : 0;
+if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId)) {
+  try { Api.getMe({ on_result: "/onGetBotUsername" }); } catch (e) {}
+}
+var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 var uniqueLink = "https://t.me/" + botUsername + "?start=" + genFileId;
 
 // Build standard file record

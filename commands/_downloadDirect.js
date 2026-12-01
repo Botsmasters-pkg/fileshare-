@@ -137,7 +137,7 @@ var targetFileName = (file && (file.fileName || file.file_name)) ? (file.fileNam
 var targetFileType = (file && file.fileType) ? file.fileType : "document";
 
 // DELIVERY-FIRST: Send media immediately after 1 DB read so user receives file in <1s!
-var botUsername = ((bot && bot.name) || Bot.getProperty("bot_username") || "bot").replace("@", "");
+var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 var rawFileCap = (file && file.caption && file.caption.trim() !== "") ? file.caption.trim() : "";
 var cleanCaption = balanceTelegramHtml(rawFileCap, true);
 

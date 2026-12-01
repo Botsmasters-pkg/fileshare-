@@ -51,9 +51,16 @@ if (request && request.chat_member) {
 
 if (!user) return;
 
-// Auto-detect Bot username dynamically from Telegram bot object if not cached
-if (!Bot.getProperty("bot_username") && bot && bot.name) {
-  Bot.setProperty("bot_username", bot.name, "string");
+// Auto-detect real Telegram @username dynamically via Api.getMe (never overwrite with BB project name)
+var curBotId = (bot && bot.id) ? bot.id : 0;
+if (Bot.getProperty("bot_username_source") !== "getMe" || (curBotId && Bot.getProperty("bb_bot_id") != curBotId) || !Bot.getProperty("bot_username")) {
+  if (curBotId && Bot.getProperty("bb_bot_id") != curBotId) {
+    Bot.setProperty("bot_username", null);
+    Bot.setProperty("bb_bot_id", curBotId, "integer");
+  }
+  try {
+    Api.getMe({ on_result: "/onGetBotUsername" });
+  } catch (e) {}
 }
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;

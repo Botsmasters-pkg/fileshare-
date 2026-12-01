@@ -107,7 +107,7 @@ var uniqueUsersCount = (typeof traffic.uniqueCount === "number") ? traffic.uniqu
 var totalDownloadsCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uniqueUsersCount;
 
 var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-var uniqueLink = file.uniqueLink || ("https://t.me/" + botUsername + "?start=" + uniqueId);
+var uniqueLink = "https://t.me/" + botUsername + "?start=" + uniqueId;
 var fType = (file.fileType || file.mimeType || "document").toUpperCase();
 
 var cleanCaption = balanceTelegramHtml(file.caption, false);

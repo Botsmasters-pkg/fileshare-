@@ -114,6 +114,7 @@ var txt = "<b>📂 My Files</b> (Total: " + myFiles.length + " | Page " + page +
   "<code>———————————————————————</code>\n\n";
 
 var inlkey = [];
+var activeBotUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
 
 for (var i = 0; i < pageFiles.length; i++) {
   var file = pageFiles[i];
@@ -124,11 +125,12 @@ for (var i = 0; i < pageFiles.length; i++) {
   var tCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uCount;
   var fType = (file.fileType || "document").toUpperCase();
   var uDate = file.timestamp ? file.timestamp.slice(0, 10) : "N/A";
+  var activeLink = "https://t.me/" + activeBotUsername + "?start=" + itemKey;
 
   txt += "<b>" + globalIndex + ". " + escapeHtml(file.fileName) + "</b>\n";
   txt += "• Type: <code>" + escapeHtml(fType) + "</code> | Size: <code>" + escapeHtml(file.fileSize || "N/A") + "</code> | Date: <i>" + escapeHtml(uDate) + "</i>\n";
   txt += "• Unique Users: <b>" + uCount + "</b> | Total Downloads: <b>" + tCount + "</b>\n";
-  txt += "• Link: <code>" + escapeHtml(file.uniqueLink) + "</code>\n\n";
+  txt += "• Link: <code>" + escapeHtml(activeLink) + "</code>\n\n";
 
   var shortName = file.fileName.length > 16 ? (file.fileName.slice(0, 16) + "...") : file.fileName;
   inlkey.push([
