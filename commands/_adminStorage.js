@@ -51,7 +51,7 @@ var msg = "📦 <b>Storage Channel Management</b>\n" +
 var keyb = [
   [{ text: "⚙️ Set New Storage Channel", callback_data: "/setNewStorage", style: "primary" }],
   [{ text: "🔄 Restore Default Storage", callback_data: "/resetStorageDefault", style: "primary" }],
-  [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
+  [{ text: "⬅️ Back to Bot Settings", callback_data: "/adminSettings", style: "primary" }]
 ];
 
 var storagePrimaryKeyboard = [

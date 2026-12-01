@@ -230,16 +230,15 @@ var successMsg = "✅ <b>Force Channel Added Successfully!</b>\n" +
   "• <b>Channel Target:</b> <code>" + escapeHtml(id) + "</code>\n" +
   "• <b>Channel Type:</b> <code>" + type.toUpperCase() + "</code>\n" +
   "• <b>Channel Link:</b> " + escapeHtml(finalLink) + "\n" +
-  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>\n\n" +
-  "<i>ℹ️ Note: Auto-expiry timer is OFF by default. You can set a timer anytime from Admin Panel.</i>";
+  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>";
 
 var successKeyboard = [
   [
     { text: "➕ Add Channel", style: "primary" },
-    { text: "⏱️ Set Expiry Timer", style: "primary" }
+    { text: "➕ Add Multiple Channels", style: "primary" }
   ],
   [
-    { text: "📄 List Channels", style: "primary" },
+    { text: "📄 View Channel List", style: "primary" },
     { text: "⬅️ Back to Force Channels", style: "primary" }
   ]
 ];

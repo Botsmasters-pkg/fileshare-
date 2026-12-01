@@ -134,69 +134,142 @@ var uLast = user.last_name || "";
 var uFull = (uFirst + (uLast ? (" " + uLast) : "")).trim() || "User";
 var uHandle = user.username ? ("@" + user.username) : "";
 
-// Log unique download traffic safely (concurrency-safe: logging error will never block file delivery)
+// Log unique download tracking & separate download history safely (concurrency-safe)
 try {
-  var trafficKey = targetUniqueId;
-  var traffic = Bot.getProperty("traffic_" + trafficKey, { count: 0, downloaders: [] });
-  if (!traffic || typeof traffic !== "object") { traffic = { count: 0, downloaders: [] }; }
-  traffic.downloaders = traffic.downloaders || [];
+  var trafficKey = (file && (file.uniqueKey || file.fileUniqueId || file.file_unique_id)) ? (file.uniqueKey || file.fileUniqueId || file.file_unique_id) : targetId;
+  var isoNow = new Date().toISOString();
+  var datePart = isoNow.slice(0, 10);
+  var timePart = isoNow.slice(11, 19);
+  var displayTime = datePart + " " + timePart;
+  var firstOnly = uFirst || uFull;
+
+  // 1. Atomic per-(file, user) record prevents race conditions and counts exact downloads per user for this file
+  var perUserKey = "dl_user_" + trafficKey + "_" + user.telegramid;
+  var perUserRec = Bot.getProperty(perUserKey);
+  var isNewUniqueForFile = (!perUserRec || typeof perUserRec !== "object");
+
+  if (isNewUniqueForFile) {
+    perUserRec = {
+      id: user.telegramid,
+      firstName: firstOnly,
+      fullName: uFull,
+      username: user.username || "",
+      downloads: 1,
+      firstAt: displayTime,
+      lastAt: displayTime
+    };
+  } else {
+    perUserRec.firstName = firstOnly;
+    perUserRec.fullName = uFull;
+    perUserRec.username = user.username || "";
+    perUserRec.downloads = (perUserRec.downloads || 1) + 1;
+    perUserRec.lastAt = displayTime;
+  }
+  Bot.setProperty(perUserKey, perUserRec, "json");
+
+  // Track user's overall download activity for User Management
+  var uTotalDl = (Bot.getProperty("user_dl_count_" + user.telegramid, 0) || 0) + 1;
+  Bot.setProperty("user_dl_count_" + user.telegramid, uTotalDl, "integer");
+  if (isNewUniqueForFile) {
+    var uDlFiles = Bot.getProperty("user_dl_files_" + user.telegramid, []);
+    if (!Array.isArray(uDlFiles)) uDlFiles = [];
+    if (uDlFiles.indexOf(trafficKey) === -1) {
+      uDlFiles.push(trafficKey);
+      if (uDlFiles.length > 500) uDlFiles = uDlFiles.slice(-500);
+      Bot.setProperty("user_dl_files_" + user.telegramid, uDlFiles, "json");
+    }
+    var gUnique = (Bot.getProperty("total_unique_downloads_count", 0) || 0) + 1;
+    Bot.setProperty("total_unique_downloads_count", gUnique, "integer");
+  }
+
+  // 2. Per-file aggregate traffic (Unique Users list + separate Download History)
+  var traffic = Bot.getProperty("traffic_" + trafficKey, { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] });
+  if (!traffic || typeof traffic !== "object") {
+    traffic = { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] };
+  }
+  if (!Array.isArray(traffic.downloaders)) traffic.downloaders = [];
+  if (!Array.isArray(traffic.history)) traffic.history = [];
 
   var cleanDownloaders = [];
   var seenIds = {};
-  var alreadyDownloaded = false;
-  var now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  var foundInList = false;
 
   for (var k = 0; k < traffic.downloaders.length; k++) {
     var entry = traffic.downloaders[k];
-    if (entry && entry.id) {
-      if (!seenIds[entry.id]) {
-        seenIds[entry.id] = true;
-        if (entry.id == user.telegramid) {
-          alreadyDownloaded = true;
-          entry.date = now;
-          entry.name = uFull;
-          entry.username = user.username || "";
-        }
-        cleanDownloaders.push(entry);
+    if (entry && entry.id && !seenIds[entry.id]) {
+      seenIds[entry.id] = true;
+      if (entry.id == user.telegramid) {
+        foundInList = true;
+        entry.date = displayTime;
+        entry.name = uFull;
+        entry.firstName = firstOnly;
+        entry.username = user.username || "";
+        entry.downloads = perUserRec.downloads;
       }
+      cleanDownloaders.push(entry);
     }
+  }
+
+  if (!foundInList) {
+    cleanDownloaders.push({
+      id: user.telegramid,
+      name: uFull,
+      firstName: firstOnly,
+      username: user.username || "",
+      downloads: perUserRec.downloads,
+      date: displayTime,
+      firstDate: perUserRec.firstAt
+    });
+  }
+  if (cleanDownloaders.length > 100) {
+    cleanDownloaders = cleanDownloaders.slice(-100);
   }
   traffic.downloaders = cleanDownloaders;
 
-  if (!alreadyDownloaded) {
-    traffic.downloaders.push({
-      id: user.telegramid,
-      name: uFull,
-      username: user.username || "",
-      date: now
-    });
+  if (isNewUniqueForFile) {
+    traffic.uniqueCount = Math.max(cleanDownloaders.length, (typeof traffic.uniqueCount === "number" ? traffic.uniqueCount : cleanDownloaders.length - 1) + 1);
+  } else {
+    traffic.uniqueCount = Math.max(cleanDownloaders.length, (typeof traffic.uniqueCount === "number" ? traffic.uniqueCount : cleanDownloaders.length));
   }
-  if (traffic.downloaders.length > 50) {
-    traffic.downloaders = traffic.downloaders.slice(-50);
+  traffic.count = traffic.uniqueCount;
+  traffic.totalDownloads = (typeof traffic.totalDownloads === "number" ? traffic.totalDownloads : Math.max(0, traffic.history.length)) + 1;
+
+  traffic.history.push({
+    userId: user.telegramid,
+    username: user.username || "",
+    firstName: firstOnly,
+    fileName: targetFileName,
+    fileId: trafficKey,
+    date: datePart,
+    time: timePart,
+    timestamp: isoNow
+  });
+  if (traffic.history.length > 150) {
+    traffic.history = traffic.history.slice(-150);
   }
-  traffic.count = traffic.downloaders.length;
 
   Bot.setProperty("traffic_" + trafficKey, traffic, "json");
-  if (targetId !== trafficKey) {
-    Bot.setProperty("traffic_" + targetId, traffic, "json");
-  }
 
-  // Save to global downloadLogs for stats and CSV export
+  // 3. Global Download History & counter
   var totalDownloads = (Bot.getProperty("total_downloads_count", 0) || 0) + 1;
   Bot.setProperty("total_downloads_count", totalDownloads, "integer");
 
   var downloadLogs = Bot.getProperty("downloadLogs", []);
   if (!Array.isArray(downloadLogs)) { downloadLogs = []; }
   downloadLogs.push({
-    fileId: (file && file.id) ? file.id : 0,
-    fileUniqueId: targetUniqueId,
+    fileId: trafficKey,
+    fileUniqueId: trafficKey,
+    fileName: targetFileName,
     downloaderId: user.telegramid,
+    downloaderFirstName: firstOnly,
     downloaderName: uFull,
     downloaderUsername: user.username || "",
-    timestamp: new Date().toISOString()
+    date: datePart,
+    time: timePart,
+    timestamp: isoNow
   });
-  if (downloadLogs.length > 30) {
-    downloadLogs = downloadLogs.slice(-30);
+  if (downloadLogs.length > 200) {
+    downloadLogs = downloadLogs.slice(-200);
   }
   Bot.setProperty("downloadLogs", downloadLogs, "json");
 } catch (logErr) {}

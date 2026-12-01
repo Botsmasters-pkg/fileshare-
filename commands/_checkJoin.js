@@ -118,11 +118,7 @@ if (channelsToVerify.length === 0) {
   var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
   if (effectiveParam && effectiveParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    if (effectiveParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
-    } else {
-      Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
-    }
+    Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
   } else {
     Api.sendMessage({
       chat_id: user.telegramid,
@@ -136,6 +132,7 @@ if (channelsToVerify.length === 0) {
 
 // Queue remaining channels for live verification
 Bot.setProperty("live_verified_" + user.telegramid, "", "string");
+Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
 

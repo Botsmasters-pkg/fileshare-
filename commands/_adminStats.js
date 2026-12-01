@@ -15,79 +15,81 @@ if (!user) return;
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
-function escapeHtml(str) {
-  if (!str) return "";
-  return str.toString()
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 var allUsers = Bot.getProperty("allBotUsers", []);
+if (!Array.isArray(allUsers)) allUsers = [];
+
 var uploads = Bot.getProperty("uploads", []);
+if (!Array.isArray(uploads)) uploads = [];
+
 var downloadLogs = Bot.getProperty("downloadLogs", []);
-var storageChannel = Bot.getProperty("storageChannel", "-1004304151228");
+if (!Array.isArray(downloadLogs)) downloadLogs = [];
 
-var totalRegisteredUsers = Bot.getProperty("total_users_count", (allUsers ? allUsers.length : 0));
-var totalAttempts = Bot.getProperty("total_uploads_count", (uploads ? uploads.length : 0));
-var successfulUploads = Bot.getProperty("total_successful_uploads", (uploads ? uploads.length : 0));
-var failedUploads = Bot.getProperty("total_failed_uploads", 0);
-var totalDownloads = Bot.getProperty("total_downloads_count", (downloadLogs ? downloadLogs.length : 0));
-var successfulUserSet = {};
-var failedUserSet = {};
+var forceChannels = Bot.getProperty("forceChannels", []);
+if (!Array.isArray(forceChannels)) forceChannels = [];
 
-if (Array.isArray(uploads)) {
-  for (var i = 0; i < uploads.length; i++) {
-    var item = uploads[i];
-    if (item.status === "successful") {
-      if (item.userId) successfulUserSet[item.userId] = true;
-    } else if (item.status === "failed") {
-      if (item.userId) failedUserSet[item.userId] = true;
-    } else {
-      if (item.userId) successfulUserSet[item.userId] = true;
-    }
-  }
+var postChannels = Bot.getProperty("postChannels", []);
+if (!Array.isArray(postChannels)) postChannels = [];
+
+var activeFcCount = 0;
+for (var f = 0; f < forceChannels.length; f++) {
+  if (forceChannels[f] && forceChannels[f].enabled !== false) activeFcCount++;
+}
+var activePcCount = 0;
+for (var p = 0; p < postChannels.length; p++) {
+  if (postChannels[p] && postChannels[p].enabled !== false) activePcCount++;
 }
 
-var totalSuccessfulUsers = Object.keys(successfulUserSet).length;
-var totalFailedUsers = Object.keys(failedUserSet).length;
+// Compute live unique downloads & total download activities across files
+var computedUniqueDl = 0;
+var computedTotalDl = 0;
+for (var i = 0; i < uploads.length; i++) {
+  var up = uploads[i];
+  if (!up || up.status === "deleted") continue;
+  var fKey = up.uniqueKey || up.fileUniqueId;
+  var tr = Bot.getProperty("traffic_" + fKey, { count: 0, uniqueCount: 0, totalDownloads: 0 });
+  var uC = (typeof tr.uniqueCount === "number") ? tr.uniqueCount : (tr.count || 0);
+  var tC = (typeof tr.totalDownloads === "number") ? tr.totalDownloads : uC;
+  computedUniqueDl += uC;
+  computedTotalDl += tC;
+}
 
-var msg = "📊 <b>File Store Real-Time Statistics</b>\n" +
+var totalRegisteredUsers = Math.max(allUsers.length, Bot.getProperty("total_users_count", 0) || 0);
+var totalUploadedFiles = Math.max(uploads.length, Bot.getProperty("total_successful_uploads", 0) || 0);
+var totalUniqueDownloads = Math.max(computedUniqueDl, Bot.getProperty("total_unique_downloads_count", 0) || 0);
+var totalDownloadActivities = Math.max(computedTotalDl, Bot.getProperty("total_downloads_count", 0) || 0, downloadLogs.length);
+var totalBroadcasts = Bot.getProperty("total_broadcasts_count", 0) || 0;
+
+var msg = "📈 <b>Bot Statistics</b>\n" +
   "<code>———————————————————————</code>\n\n" +
-  "👥 <b>User Growth Analytics:</b>\n" +
-  "• Total Registered Users: <b>" + allUsers.length + "</b>\n\n" +
-  "📤 <b>Upload Records Analytics:</b>\n" +
-  "• Total Upload Attempts: <b>" + totalAttempts + "</b>\n" +
-  "• Total Successful Uploads: <b>" + successfulUploads + "</b>\n" +
-  "• Total Failed Uploads: <b>" + failedUploads + "</b>\n" +
-  "• Total Uploaded Files: <b>" + successfulUploads + "</b>\n\n" +
-  "👤 <b>User Performance:</b>\n" +
-  "• Total Successful Users: <b>" + totalSuccessfulUsers + "</b>\n" +
-  "• Total Failed Users: <b>" + totalFailedUsers + "</b>\n\n" +
-  "📥 <b>Traffic Analytics:</b>\n" +
-  "• Total Real Downloads: <b>" + totalDownloads + "</b>\n\n" +
-  "🗄️ <b>Storage & System:</b>\n" +
-  "• Storage Channel: <code>" + escapeHtml(storageChannel) + "</code>\n" +
-  "• Total Storage Records: <b>" + uploads.length + "</b>\n\n" +
-  "<i>All statistics are calculated live from real database records.</i>";
+  "👥 <b>Total Registered Users:</b> <b>" + totalRegisteredUsers + "</b>\n" +
+  "📂 <b>Total Uploaded Files:</b> <b>" + totalUploadedFiles + "</b>\n" +
+  "👤 <b>Total Unique Downloads:</b> <b>" + totalUniqueDownloads + "</b>\n" +
+  "📥 <b>Total Download Activities:</b> <b>" + totalDownloadActivities + "</b>\n" +
+  "📋 <b>Total Force Join Channels:</b> <b>" + forceChannels.length + "</b> (Enabled: " + activeFcCount + ")\n" +
+  "📡 <b>Total Post Channels:</b> <b>" + postChannels.length + "</b> (Enabled: " + activePcCount + ")\n" +
+  "📢 <b>Total Broadcasts:</b> <b>" + totalBroadcasts + "</b>\n\n" +
+  "<i>Statistics are updated in real time from database records.</i>";
 
 var keyb = [
-  [{ text: "🔄 Refresh Stats", callback_data: "/adminStats", style: "primary" }],
+  [{ text: "🔄 Refresh Statistics", callback_data: "/adminStats", style: "primary" }],
   [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
 ];
 
-if (request.data) {
-  Api.editMessageText({
-    message_id: request.message.message_id,
-    text: msg,
-    parse_mode: "HTML",
-    reply_markup: { inline_keyboard: keyb }
-  });
-} else {
-  Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: msg,
-    parse_mode: "HTML",
-    reply_markup: { inline_keyboard: keyb }
-  });
+if (request && request.data && request.message) {
+  try {
+    Api.editMessageText({
+      message_id: request.message.message_id,
+      text: msg,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: keyb }
+    });
+    return;
+  } catch (e) {}
 }
+
+Api.sendMessage({
+  chat_id: user.telegramid,
+  text: msg,
+  parse_mode: "HTML",
+  reply_markup: { inline_keyboard: keyb }
+});

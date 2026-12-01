@@ -23,102 +23,90 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
-// Extract actual user input cleanly
+var reqMsg = (request && request.message) ? request.message : request;
 var bText = "";
 if (params && params.trim() !== "") {
   bText = params.trim();
-} else if (request && request.message && request.message.text) {
-  bText = request.message.text.trim();
+} else if (reqMsg && reqMsg.text) {
+  bText = reqMsg.text.trim();
 } else {
   bText = Bot.getProperty("temp_last_text_" + user.telegramid, "");
 }
-
-// Strip command invocation if leaked
 bText = bText.replace(/^\/onBroadcast\s*/i, "").trim();
 
 if (bText === "❌ Cancel" || bText === "/cancel" || bText.toLowerCase() === "cancel") {
   Bot.setProperty("admin_state_" + user.telegramid, "", "string");
   Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
-  Bot.sendMessage("Broadcast cancelled.");
   Bot.runCommand("/admin");
   return;
 }
 
 var allUsers = Bot.getProperty("allBotUsers", []);
-if (!allUsers || allUsers.length === 0) {
+if (!Array.isArray(allUsers) || allUsers.length === 0) {
   Bot.setProperty("admin_state_" + user.telegramid, "", "string");
   Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
-  Bot.sendMessage("⚠️ No users found in database to broadcast.");
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ No users found in database to broadcast." });
   return;
 }
 
-// Clear admin waiting state
+// Determine broadcast payload type & media ID
+var payload = {
+  type: "text",
+  fileId: "",
+  caption: "",
+  text: ""
+};
+
+if (reqMsg && reqMsg.photo && reqMsg.photo.length > 0) {
+  payload.type = "photo";
+  payload.fileId = reqMsg.photo[reqMsg.photo.length - 1].file_id;
+  payload.caption = reqMsg.caption || "";
+} else if (reqMsg && reqMsg.video) {
+  payload.type = "video";
+  payload.fileId = reqMsg.video.file_id;
+  payload.caption = reqMsg.caption || "";
+} else if (reqMsg && reqMsg.document) {
+  payload.type = "document";
+  payload.fileId = reqMsg.document.file_id;
+  payload.caption = reqMsg.caption || "";
+} else if (reqMsg && reqMsg.audio) {
+  payload.type = "audio";
+  payload.fileId = reqMsg.audio.file_id;
+  payload.caption = reqMsg.caption || "";
+} else if (reqMsg && reqMsg.voice) {
+  payload.type = "voice";
+  payload.fileId = reqMsg.voice.file_id;
+  payload.caption = reqMsg.caption || "";
+} else if (bText && bText.indexOf("/onBroadcast") === -1) {
+  payload.type = "text";
+  payload.text = bText;
+} else {
+  Api.sendMessage({ chat_id: user.telegramid, text: "⚠️ Please send Text, Photo, Video, Document, or Audio to broadcast." });
+  return;
+}
+
 Bot.setProperty("admin_state_" + user.telegramid, "", "string");
 Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
 
-var successCount = 0;
-var failedCount = 0;
+var job = {
+  adminId: user.telegramid,
+  payload: payload,
+  users: allUsers,
+  index: 0,
+  sent: 0,
+  blocked: 0,
+  failed: 0,
+  startedAt: new Date().toISOString()
+};
 
-if (request.photo && request.photo.length > 0) {
-  var photoId = request.photo[request.photo.length - 1].file_id;
-  var cap = request.caption || bText || "";
-  for (var i = 0; i < allUsers.length; i++) {
-    try {
-      Api.sendPhoto({
-        chat_id: allUsers[i],
-        photo: photoId,
-        caption: "📢 <b>Admin Announcement</b>\n<code>———————————————————————</code>\n\n" + escapeHtml(cap),
-        parse_mode: "HTML"
-      });
-      successCount++;
-    } catch (e) {
-      failedCount++;
-    }
-  }
-} else if (request.video) {
-  var videoId = request.video.file_id;
-  var vCap = request.caption || bText || "";
-  for (var k = 0; k < allUsers.length; k++) {
-    try {
-      Api.sendVideo({
-        chat_id: allUsers[k],
-        video: videoId,
-        caption: "📢 <b>Admin Announcement</b>\n<code>———————————————————————</code>\n\n" + escapeHtml(vCap),
-        parse_mode: "HTML"
-      });
-      successCount++;
-    } catch (e) {
-      failedCount++;
-    }
-  }
-} else if (bText && bText.indexOf("/onBroadcast") === -1) {
-  for (var j = 0; j < allUsers.length; j++) {
-    try {
-      Api.sendMessage({
-        chat_id: allUsers[j],
-        text: "📢 <b>Admin Announcement</b>\n<code>———————————————————————</code>\n\n" + escapeHtml(bText),
-        parse_mode: "HTML"
-      });
-      successCount++;
-    } catch (e) {
-      failedCount++;
-    }
-  }
-} else {
-  Bot.sendMessage("⚠️ Please send text, photo, or video to broadcast.");
-  return;
+Bot.setProperty("broadcast_job_" + user.telegramid, job, "json");
+
+if (allUsers.length > 25) {
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: "📢 <b>Broadcast Started...</b>\n<code>———————————————————————</code>\n\nSending to <b>" + allUsers.length + "</b> users in batches. You will receive the completion report automatically.",
+    parse_mode: "HTML"
+  });
 }
 
-var keyb = [
-  [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
-];
-
-Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: "✅ <b>Broadcast Completed!</b>\n<code>———————————————————————</code>\n\n" +
-    "• Delivered successfully: <b>" + successCount + "</b>\n" +
-    "• Failed deliveries: <b>" + failedCount + "</b>\n" +
-    "• Total Target Users: <b>" + allUsers.length + "</b>",
-  parse_mode: "HTML",
-  reply_markup: { inline_keyboard: keyb }
-});
+Bot.runCommand("/broadcastWorker");

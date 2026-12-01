@@ -51,10 +51,10 @@ for (var i = 0; i < forceChannels.length; i++) {
 var fcPrimaryKeyboard = [
   [
     { text: "➕ Add Channel", style: "primary" },
-    { text: "⏱️ Set Expiry Timer", style: "primary" }
+    { text: "➕ Add Multiple Channels", style: "primary" }
   ],
   [
-    { text: "📄 List Channels", style: "primary" },
+    { text: "📄 View Channel List", style: "primary" },
     { text: "❌ Remove Channel", style: "primary" }
   ],
   [
@@ -62,15 +62,15 @@ var fcPrimaryKeyboard = [
   ]
 ];
 
-var msg = "🔧 <b>Force Channels Management</b>\n" +
+var msg = "🔧 <b>Force Join Channel Management</b>\n" +
   "<code>———————————————————————</code>\n\n" +
   "Manage mandatory subscription channels (Public, Private, Join Request).\n\n" +
   "📊 <b>Overview:</b>\n" +
-  "• Active &amp; Enabled: <b>" + activeCount + "</b>\n" +
+  "• Enabled &amp; Active: <b>" + activeCount + "</b>\n" +
   "• Disabled Channels: <b>" + disabledCount + "</b>\n" +
   "• Expired Channels: <b>" + expiredCount + "</b>\n" +
   "• Total Channels: <b>" + forceChannels.length + "</b>\n\n" +
-  "Select an action using the primary buttons below:";
+  "<i>Note: Use View Channel List to Enable/Disable or Remove individual channels. Disabled channels are never checked.</i>";
 
 if (request.data) {
   try {

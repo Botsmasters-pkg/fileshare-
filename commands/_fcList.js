@@ -39,20 +39,35 @@ if (forceChannels.length !== rawChannels.length) {
 }
 
 if (!forceChannels || forceChannels.length === 0) {
-  var emptyMsg = "📄 <b>Force Channels List</b>\n<code>———————————————————————</code>\n\n<i>No active force channels configured yet.</i>";
-  var emptyKey = [
-    [{ text: "➕ Add Channel", style: "primary" }],
-    [{ text: "⬅️ Back to Force Channels", style: "primary" }]
+  var emptyMsg = "📄 <b>Force Join Channel List</b>\n<code>———————————————————————</code>\n\n<i>No force join channels configured yet.</i>";
+  var emptyInl = [
+    [
+      { text: "➕ Add Channel", callback_data: "/fcAdd", style: "primary" },
+      { text: "➕ Add Multiple Channels", callback_data: "/fcAddMultiple", style: "primary" }
+    ],
+    [{ text: "⬅️ Back to Force Channels", callback_data: "/adminForceChannel", style: "primary" }]
   ];
-  if (request.data) {
-    try { Api.deleteMessage({ message_id: request.message.message_id }); } catch (e) {}
+  if (request && request.data && request.message) {
+    try {
+      Api.editMessageText({
+        message_id: request.message.message_id,
+        text: emptyMsg,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: emptyInl }
+      });
+      return;
+    } catch (e) {}
   }
-  Api.sendMessage({ chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: emptyMsg, parse_mode: "HTML", reply_markup: { keyboard: emptyKey, resize_keyboard: true } });
+  Api.sendMessage({
+    chat_id: user.telegramid,
+    text: emptyMsg,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: emptyInl }
+  });
   return;
 }
 
-var txt = "📄 <b>Configured Force Channels (" + forceChannels.length + ")</b>\n<code>———————————————————————</code>\n\n";
+var txt = "📄 <b>Force Join Channels (" + forceChannels.length + ")</b>\n<code>———————————————————————</code>\n\n";
 var inlkey = [];
 
 for (var i = 0; i < forceChannels.length; i++) {
@@ -63,9 +78,9 @@ for (var i = 0; i < forceChannels.length; i++) {
   }
 
   var isEnabled = (ch.enabled !== false);
-  var enableTxt = isEnabled ? "🟢 ENABLED" : "⚪ DISABLED";
+  var enableTxt = isEnabled ? "🟢 ENABLED" : "🔴 DISABLED";
   var statusTxt = isExpired ? "🔴 EXPIRED" : "🟢 ACTIVE";
-  var remainingTxt = "Permanent (No timer)";
+  var remainingTxt = "Permanent";
 
   if (ch.expiryTime > 0) {
     if (isExpired) {
@@ -74,27 +89,22 @@ for (var i = 0; i < forceChannels.length; i++) {
       var remMs = ch.expiryTime - now;
       var remHours = Math.floor(remMs / (1000 * 60 * 60));
       var remMins = Math.floor((remMs % (1000 * 60 * 60)) / (1000 * 60));
-      remainingTxt = remHours > 0 ? (remHours + "h " + remMins + "m left") : (remMins + " mins left");
+      remainingTxt = remHours > 0 ? (remHours + "h " + remMins + "m left") : (remMins + "m left");
     }
   }
 
   txt += "<b>" + (i + 1) + ". " + escapeHtml(ch.name || ch.id) + "</b>\n";
-  txt += "• ID: <code>" + escapeHtml(ch.id) + "</code>\n";
-  txt += "• Type: <code>" + (ch.type ? ch.type.toUpperCase() : "PUBLIC") + "</code>\n";
-  txt += "• Status: " + enableTxt + " | " + statusTxt + "\n";
-  txt += "• Timer: <b>" + remainingTxt + "</b>\n";
+  txt += "• ID: <code>" + escapeHtml(ch.id) + "</code> | Type: <code>" + (ch.type ? ch.type.toUpperCase() : "PUBLIC") + "</code>\n";
+  txt += "• Status: " + enableTxt + (isExpired ? (" | " + statusTxt) : "") + " | Timer: <b>" + remainingTxt + "</b>\n";
   if (ch.link) {
     txt += "• Link: " + escapeHtml(ch.link) + "\n";
   }
   txt += "\n";
 
-  // Actions for this channel
+  // Enable/Disable and Remove actions per channel
   inlkey.push([
-    { text: isEnabled ? "🟢 Turn Off (Disable)" : "⚪ Turn On (Enable)", callback_data: "/fcToggle " + i, style: "primary" },
-    { text: "⏱️ Timer", callback_data: "/fcSelectTimer " + i, style: "primary" }
-  ]);
-  inlkey.push([
-    { text: "❌ Remove Channel " + (i + 1), callback_data: "/fcRemovePrompt " + i, style: "primary" }
+    { text: isEnabled ? ("⏸️ Disable #" + (i + 1)) : ("▶️ Enable #" + (i + 1)), callback_data: "/fcToggle " + i, style: "primary" },
+    { text: "🗑️ Remove #" + (i + 1), callback_data: "/fcRemovePrompt " + i, style: "primary" }
   ]);
 }
 
@@ -103,31 +113,28 @@ Bot.setProperty("forceChannels", forceChannels, "json");
 
 inlkey.push([
   { text: "➕ Add Channel", callback_data: "/fcAdd", style: "primary" },
-  { text: "⏱️ Set Expiry Timer", callback_data: "/fcTimerMenu", style: "primary" }
+  { text: "➕ Add Multiple", callback_data: "/fcAddMultiple", style: "primary" }
 ]);
 inlkey.push([
-  { text: "🗑️ Clear All Channels", callback_data: "/clearForce", style: "primary" },
-  { text: "⬅️ Back to Force Channels", callback_data: "/adminForceChannel", style: "primary" }
+  { text: "🗑️ Clear All", callback_data: "/clearForce", style: "primary" },
+  { text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }
 ]);
 
-var fcListPrimaryKeyboard = [
-  [
-    { text: "➕ Add Channel", style: "primary" },
-    { text: "⏱️ Set Expiry Timer", style: "primary" }
-  ],
-  [
-    { text: "❌ Remove Channel", style: "primary" },
-    { text: "⬅️ Back to Force Channels", style: "primary" }
-  ]
-];
-
-if (request.data) {
-  try { Api.deleteMessage({ message_id: request.message.message_id }); } catch (e) {}
+if (request && request.data && request.message) {
+  try {
+    Api.editMessageText({
+      message_id: request.message.message_id,
+      text: txt,
+      parse_mode: "HTML",
+      reply_markup: { inline_keyboard: inlkey }
+    });
+    return;
+  } catch (e) {}
 }
 
 Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+  chat_id: user.telegramid,
   text: txt,
   parse_mode: "HTML",
-  reply_markup: { keyboard: fcListPrimaryKeyboard, resize_keyboard: true }
+  reply_markup: { inline_keyboard: inlkey }
 });

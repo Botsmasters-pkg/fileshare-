@@ -43,19 +43,22 @@ for (var i = 0; i < allUsers.length; i++) {
   ].join(","));
 }
 
-var fileRows = ["File_Record_ID,File_Unique_ID,File_Name,File_Type,File_Size,Owner_ID,Status,Total_Downloads,Uploaded_At"];
+var fileRows = ["File_Unique_ID,File_Name,File_Type,File_Size,Owner_ID,Status,Unique_Users,Total_Downloads,Uploaded_At"];
 for (var j = 0; j < uploads.length; j++) {
   var up = uploads[j];
-  var tr = Bot.getProperty("traffic_" + up.fileUniqueId, { count: 0 });
+  var fk = up.uniqueKey || up.fileUniqueId;
+  var tr = Bot.getProperty("traffic_" + fk, { count: 0, uniqueCount: 0, totalDownloads: 0 });
+  var uC = (typeof tr.uniqueCount === "number") ? tr.uniqueCount : (tr.count || 0);
+  var tC = (typeof tr.totalDownloads === "number") ? tr.totalDownloads : uC;
   fileRows.push([
-    up.id || (j + 1),
-    up.fileUniqueId,
+    fk,
     '"' + (up.fileName || "").replace(/"/g, '""') + '"',
     '"' + (up.fileType || "document") + '"',
     '"' + (up.fileSize || "N/A") + '"',
     up.userId || "N/A",
     up.status || "successful",
-    tr.count || 0,
+    uC,
+    tC,
     '"' + (up.timestamp || "") + '"'
   ].join(","));
 }

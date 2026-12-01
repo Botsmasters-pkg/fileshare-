@@ -6,7 +6,7 @@
   folder: 
   answer: 
   keyboard: 
-  aliases: /myfiles
+  aliases: /myfiles, 📂 my files, my files
   group: 
 CMD*/
 
@@ -67,13 +67,11 @@ for (var k = 0; k < userFiles.length; k++) {
 if (!myFiles || myFiles.length === 0) {
   var emptyMsg = "📂 <b>My Files Dashboard</b>\n<code>———————————————————————</code>\n\n" +
     "You haven't uploaded any files yet.\n\n" +
-    "👉 Click <b>📝 Upload Files</b> to upload single files, or <b>📦 Bulk Upload</b> to share multiple files at once!\n\n" +
-    "<i>Every file you upload will appear here with its Unique Link and Personal Traffic Tracking.</i>";
+    "👉 Tap <b>📤 Upload File</b> or send any file directly to generate a Unique Sharing Link.";
 
   var emptyKey = [
-    [
-      { text: "📦 Bulk Upload", callback_data: "/createBatch", style: "primary" }
-    ]
+    [{ text: "📤 Upload File", callback_data: "📝 Upload Files", style: "primary" }],
+    [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
   ];
 
   if (request && request.data && request.message) {
@@ -112,7 +110,7 @@ if (page > totalPages) page = totalPages;
 var startIndex = (page - 1) * pageSize;
 var pageFiles = myFiles.slice(startIndex, startIndex + pageSize);
 
-var txt = "<b>🗂 My Files Dashboard</b> (Total: " + myFiles.length + " | Page " + page + "/" + totalPages + ")\n" +
+var txt = "<b>📂 My Files</b> (Total: " + myFiles.length + " | Page " + page + "/" + totalPages + ")\n" +
   "<code>———————————————————————</code>\n\n";
 
 var inlkey = [];
@@ -121,22 +119,21 @@ for (var i = 0; i < pageFiles.length; i++) {
   var file = pageFiles[i];
   var globalIndex = startIndex + i + 1;
   var itemKey = file.uniqueKey || file.fileUniqueId;
-  var traffic = Bot.getProperty("traffic_" + itemKey, { count: 0 });
+  var traffic = Bot.getProperty("traffic_" + itemKey, { count: 0, uniqueCount: 0, totalDownloads: 0 });
+  var uCount = (typeof traffic.uniqueCount === "number") ? traffic.uniqueCount : (traffic.count || 0);
+  var tCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uCount;
   var fType = (file.fileType || "document").toUpperCase();
+  var uDate = file.timestamp ? file.timestamp.slice(0, 10) : "N/A";
 
   txt += "<b>" + globalIndex + ". " + escapeHtml(file.fileName) + "</b>\n";
-  txt += "• Type: <code>" + escapeHtml(fType) + "</code> | Size: <code>" + escapeHtml(file.fileSize || "N/A") + "</code>\n";
-  txt += "• Downloads: <b>" + (traffic.count || 0) + "</b>\n";
+  txt += "• Type: <code>" + escapeHtml(fType) + "</code> | Size: <code>" + escapeHtml(file.fileSize || "N/A") + "</code> | Date: <i>" + escapeHtml(uDate) + "</i>\n";
+  txt += "• Unique Users: <b>" + uCount + "</b> | Total Downloads: <b>" + tCount + "</b>\n";
   txt += "• Link: <code>" + escapeHtml(file.uniqueLink) + "</code>\n\n";
 
-  var shortName = file.fileName.length > 15 ? (file.fileName.slice(0, 15) + "...") : file.fileName;
+  var shortName = file.fileName.length > 16 ? (file.fileName.slice(0, 16) + "...") : file.fileName;
   inlkey.push([
-    {
-      text: "📄 " + globalIndex + ". " + shortName,
-      callback_data: "/fileinfo " + itemKey, style: "primary" },
-    {
-      text: "📊 Traffic (" + (traffic.count || 0) + ")",
-      callback_data: "/fileTraffic " + itemKey, style: "primary" }
+    { text: "📄 Details #" + globalIndex + ": " + shortName, callback_data: "/fileinfo " + itemKey, style: "primary" },
+    { text: "📊 History (" + tCount + ")", callback_data: "/fileTraffic " + itemKey, style: "primary" }
   ]);
 }
 
@@ -146,17 +143,16 @@ if (totalPages > 1) {
   if (page > 1) {
     navRow.push({ text: "⬅️ Prev", callback_data: "/myfiles " + (page - 1), style: "primary" });
   }
-  navRow.push({ text: "📄 Page " + page + "/" + totalPages, callback_data: "/myfiles " + page, style: "primary" });
+  navRow.push({ text: "📄 " + page + "/" + totalPages, callback_data: "/myfiles " + page, style: "primary" });
   if (page < totalPages) {
     navRow.push({ text: "Next ➡️", callback_data: "/myfiles " + (page + 1), style: "primary" });
   }
   inlkey.push(navRow);
 }
 
-// Action Bar: Search & Batches
 inlkey.push([
-  { text: "🔍 Search Files", callback_data: "/searchFilesPrompt", style: "primary" },
-  { text: "📦 My Batches", callback_data: "/mybatches", style: "primary" }
+  { text: "📤 Upload File", callback_data: "📝 Upload Files", style: "primary" },
+  { text: "⬅️ Admin Panel", callback_data: "/admin", style: "primary" }
 ]);
 
 if (request && request.data && request.message) {

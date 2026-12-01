@@ -32,6 +32,7 @@ if (request.data) {
 }
 
 var uniqueId = params.trim();
+var targetFileRec = Bot.getProperty("file_" + uniqueId) || Bot.getProperty(user.telegramid + "" + uniqueId);
 var userFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
 var filtered = [];
 var found = false;
@@ -49,38 +50,50 @@ try {
   Bot.setProperty("userFiles_" + user.telegramid, filtered, "json");
 } catch (e) {}
 
-// Also sync User.setProperty
-var uList = User.getProperty("userFileList", []);
-if (Array.isArray(uList)) {
-  var filteredU = [];
-  for (var j = 0; j < uList.length; j++) {
-    var uj = uList[j];
-    if (uj.fileUniqueId === uniqueId || uj.uniqueKey === uniqueId || uj.file_unique_id === uniqueId) {
+// Also remove from global uploads list so Admin stats & My Files stay consistent
+var allUploads = Bot.getProperty("uploads", []);
+if (Array.isArray(allUploads)) {
+  var filteredUploads = [];
+  for (var uIdx = 0; uIdx < allUploads.length; uIdx++) {
+    var uItem = allUploads[uIdx];
+    if (uItem && (uItem.fileUniqueId === uniqueId || uItem.uniqueKey === uniqueId || uItem.file_unique_id === uniqueId)) {
       found = true;
-    } else {
-      filteredU.push(uj);
+    } else if (uItem) {
+      filteredUploads.push(uItem);
     }
   }
   try {
-    User.setProperty("userFileList", filteredU, "json");
+    Bot.setProperty("uploads", filteredUploads, "json");
   } catch (e) {}
 }
 
+// Permanently invalidate sharing link & stored file record
+try {
+  Bot.setProperty("file_" + uniqueId, null);
+  Bot.setProperty(user.telegramid + "" + uniqueId, null);
+  if (targetFileRec) {
+    found = true;
+    if (targetFileRec.fileId) Bot.setProperty("file_" + targetFileRec.fileId, null);
+    if (targetFileRec.telegramUniqueId) Bot.setProperty("file_" + targetFileRec.telegramUniqueId, null);
+    if (targetFileRec.uniqueKey) Bot.setProperty("file_" + targetFileRec.uniqueKey, null);
+  }
+} catch (e) {}
+
 var backKey = [
-  [{ text: "📂 Go to My Files", callback_data: "/myfiles", style: "primary" }]
+  [{ text: "📂 Go to My Files", callback_data: "/myfiles 1", style: "primary" }]
 ];
 
 if (found) {
   Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: "🗑️ <b>File Deleted!</b>\n\nThe file has been permanently removed from your My Files dashboard.",
+    chat_id: user.telegramid,
+    text: "🗑️ <b>File Deleted!</b>\n\nThe file and its sharing link have been permanently deleted.",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: backKey }
   });
 } else {
   Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: "⚠️ <b>File was not found in your list.</b>",
+    chat_id: user.telegramid,
+    text: "⚠️ <b>File was not found in your list.</b>",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: backKey }
   });

@@ -40,8 +40,8 @@ if (!isUserRecorded) {
     if (!Array.isArray(allUsers)) { allUsers = []; }
     if (allUsers.indexOf(user.telegramid) === -1) {
       allUsers.push(user.telegramid);
-      if (allUsers.length > 500) {
-        allUsers = allUsers.slice(-500);
+      if (allUsers.length > 2000) {
+        allUsers = allUsers.slice(-2000);
       }
       Bot.setProperty("allBotUsers", allUsers, "json");
       var totalUsers = (Bot.getProperty("total_users_count", 0) || 0) + 1;
@@ -56,9 +56,9 @@ var uLast = user.last_name || "";
 var uFull = (uFirst + (uLast ? (" " + uLast) : "")).trim() || "User";
 var uHandle = user.username ? ("@" + user.username) : "";
 
-// Save comprehensive user info only when new or updated
+// Save comprehensive user info only when new, updated, or returning from blocked state
 var existingInfo = Bot.getProperty("userInfo_" + user.telegramid);
-if (!existingInfo || existingInfo.first_name !== uFirst || existingInfo.username !== uHandle) {
+if (!existingInfo || existingInfo.first_name !== uFirst || existingInfo.username !== uHandle || existingInfo.status !== "active") {
   try {
     Bot.setProperty("userInfo_" + user.telegramid, {
       id: user.telegramid,
@@ -66,6 +66,7 @@ if (!existingInfo || existingInfo.first_name !== uFirst || existingInfo.username
       last_name: uLast,
       full_name: uFull,
       username: uHandle,
+      status: "active",
       joined_at: (existingInfo && existingInfo.joined_at) ? existingInfo.joined_at : new Date().toISOString()
     }, "json");
   } catch (e) { }
@@ -88,11 +89,7 @@ if (isAdmin) {
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
     Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
-    if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
-    } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
-    }
+    Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
   } else {
     Bot.runCommand("/showMenu");
   }
@@ -134,11 +131,7 @@ if (activeChannels.length === 0) {
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
     Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
-    if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
-    } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
-    }
+    Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
   } else {
     Bot.runCommand("/showMenu");
   }
@@ -196,11 +189,7 @@ if (channelsToVerify.length === 0) {
 
   if (rawStartParam) {
     Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-    if (rawStartParam.indexOf("batch_") === 0) {
-      Bot.runCommand("/downloadBatch " + rawStartParam, { verified: true });
-    } else {
-      Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
-    }
+    Bot.runCommand("/downloadDirect " + rawStartParam, { verified: true });
   } else {
     Api.sendMessage({
       chat_id: user.telegramid,
@@ -213,6 +202,7 @@ if (channelsToVerify.length === 0) {
 }
 
 // Live verification required for remaining channels!
+Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
 Bot.setProperty("verify_param_" + user.telegramid, rawStartParam || "none", "string");
 

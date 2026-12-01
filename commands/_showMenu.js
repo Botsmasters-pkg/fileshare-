@@ -19,29 +19,21 @@ if (params && params.trim() !== "" && params.trim() !== "none") {
     Bot.runCommand("/start " + params.trim());
     return;
   }
-  if (params.trim().indexOf("batch_") === 0) {
-    Bot.runCommand("/downloadBatch " + params.trim());
-  } else {
-    Bot.runCommand("/downloadDirect " + params.trim());
-  }
+  Bot.runCommand("/downloadDirect " + params.trim());
   return;
 }
 
-// Primary Keyboard reserved for Admin only; Normal users have no upload/menu buttons
+// Primary Keyboard reserved for Admin only; Normal users have download-only experience
 var userMarkup;
 if (isAdmin) {
   var primaryKeyboard = [
     [
-      { text: "📄 Single Upload", style: "primary" },
-      { text: "📦 Bulk Upload", style: "primary" }
+      { text: "📤 Upload File", style: "primary" },
+      { text: "📂 My Files", style: "primary" }
     ],
     [
-      { text: "🗂 My Files", style: "primary" },
-      { text: "📊 Traffic", style: "primary" }
-    ],
-    [
-      { text: "🛠 Admin Panel", style: "primary" },
-      { text: "🆘 Support", style: "primary" }
+      { text: "📊 Traffic", style: "primary" },
+      { text: "🛠 Admin Panel", style: "primary" }
     ]
   ];
   userMarkup = { keyboard: primaryKeyboard, resize_keyboard: true };
@@ -88,14 +80,13 @@ if (!wm || !wm.type || (wm.text && (wm.text.indexOf("/") === 0 || wm.text.indexO
 
 var defaultText = isAdmin ? (
   "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
-  "🛠 <b>Admin File Store Manager</b>\n\n" +
-  "You have admin privileges to upload files, create bulk links, view download traffic, and configure bot settings.\n\n" +
-  "Choose an option below to get started:"
+  "🛠 <b>Admin File Sharing Manager</b>\n\n" +
+  "Use the menu below to upload files, manage sharing links, monitor unique download traffic, and configure channels."
 ) : (
   "👋 Hi " + uMention + (uHandle ? " (" + escapeHtml(uHandle) + ")" : "") + "!\n\n" +
-  "Welcome to <b>File Store Bot</b>.\n\n" +
-  "📥 <b>You can download files shared with you using their download links.</b>\n\n" +
-  "⚠️ <i>Note: Only Admin has permission to upload files. Normal users cannot upload files.</i>"
+  "Welcome to <b>File Sharing Bot</b>.\n\n" +
+  "📥 <b>Open any valid sharing link to verify channels and download files.</b>\n\n" +
+  "⚠️ <i>Note: Only Admin can upload files. Normal users can only download files via sharing links.</i>"
 );
 
 // Send single clean message with Primary Keyboard in HTML mode

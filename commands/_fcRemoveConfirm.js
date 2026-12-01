@@ -47,10 +47,10 @@ var keyb = [
 var fcPrimaryKeyboard = [
   [
     { text: "➕ Add Channel", style: "primary" },
-    { text: "⏱️ Set Expiry Timer", style: "primary" }
+    { text: "➕ Add Multiple Channels", style: "primary" }
   ],
   [
-    { text: "📄 List Channels", style: "primary" },
+    { text: "📄 View Channel List", style: "primary" },
     { text: "❌ Remove Channel", style: "primary" }
   ],
   [

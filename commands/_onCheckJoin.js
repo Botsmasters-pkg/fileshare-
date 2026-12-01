@@ -95,39 +95,76 @@ else {
 var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
 var targetChatId = user.telegramid;
 
-// If user is NOT verified: STOP and prompt to join missing channels
+var missingList = Bot.getProperty("verify_missing_" + user.telegramid, []);
+if (!Array.isArray(missingList)) { missingList = []; }
+
+// If this channel failed live verification, record ONLY this channel as missing and continue checking remaining channels
 if (!isVerified) {
   Bot.setProperty("live_verified_" + user.telegramid, "", "string");
   if (checkParam && checkParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
   }
+  var alreadyAdded = false;
+  for (var mIdx = 0; mIdx < missingList.length; mIdx++) {
+    if (missingList[mIdx] && missingList[mIdx].id === ch.id) {
+      alreadyAdded = true;
+      break;
+    }
+  }
+  if (!alreadyAdded) {
+    missingList.push(ch);
+    Bot.setProperty("verify_missing_" + user.telegramid, missingList, "json");
+  }
+}
 
-  // Find all remaining unjoined/unrequested channels
-  var unjoinedList = [];
-  for (var k = 0; k < queue.length; k++) {
-    var qCh = queue[k];
-    if (k < index) {
-      // Verified live earlier in this current run
-      continue;
-    }
-    if (hasJoinRequest(qCh.id, user.telegramid)) {
-      continue;
-    }
-    unjoinedList.push(qCh);
+// Move to next channel if any remaining
+var nextIndex = index + 1;
+
+// Skip channels with pending join requests (they are already verified!)
+while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex].id, user.telegramid)) {
+  markChannelJoined(queue[nextIndex].id, user.telegramid);
+  nextIndex++;
+}
+
+if (nextIndex < queue.length) {
+  // Break execution chain every 2 API checks with run_after: 1 to guarantee max subcommand depth <= 4
+  if (nextIndex >= 2 && nextIndex % 2 === 0) {
+    Bot.run({
+      command: "/checkJoinResume " + nextIndex,
+      run_after: 1
+    });
+    return;
+  }
+
+  var nextChannel = queue[nextIndex];
+  Api.getChatMember({
+    chat_id: nextChannel.id,
+    user_id: user.telegramid,
+    on_result: "/onCheckJoin " + nextIndex,
+    on_error: "/onCheckJoin " + nextIndex
+  });
+  return;
+}
+
+// All enabled channels have now been checked live!
+if (missingList.length > 0) {
+  Bot.setProperty("live_verified_" + user.telegramid, "", "string");
+  if (checkParam && checkParam !== "none") {
+    Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
   }
 
   var grid = [];
   var row = [];
 
-  for (var i = 0; i < unjoinedList.length; i++) {
-    var uCh = unjoinedList[i];
+  for (var i = 0; i < missingList.length; i++) {
+    var uCh = missingList[i];
     var uLink = uCh.link || ("https://t.me/" + uCh.id.replace("@", ""));
     if (uLink.indexOf("http") !== 0) {
       uLink = "https://t.me/" + uLink.replace("@", "");
     }
 
     row.push({
-      text: "JOIN",
+      text: "📢 JOIN" + (uCh.name && uCh.name !== uCh.id ? (" " + uCh.name.slice(0, 12)) : (" #" + (i + 1))),
       url: uLink,
       style: "primary"
     });
@@ -146,43 +183,14 @@ if (!isVerified) {
   ]);
 
   var titleMsg = "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
-    "You have not joined (or have left) the required channel" + (unjoinedList.length > 1 ? "s" : "") + " below.\n\n" +
-    "👉 Please click <b>JOIN</b> below to join, then click <b>I Have Joined - Check Membership</b> to unlock your file:";
+    "You must join the missing channel" + (missingList.length > 1 ? "s" : "") + " below to unlock your file.\n\n" +
+    "👉 Click <b>JOIN</b> for each channel below, then click <b>I Have Joined - Check Membership</b>:";
 
   Api.sendMessage({
     chat_id: targetChatId,
     text: titleMsg,
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: grid }
-  });
-  return;
-}
-
-// Channel verified! Check next channel if any remaining
-var nextIndex = index + 1;
-
-// Skip channels with pending join requests (they are already verified!)
-while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex].id, user.telegramid)) {
-  markChannelJoined(queue[nextIndex].id, user.telegramid);
-  nextIndex++;
-}
-
-if (nextIndex < queue.length) {
-  // Break execution chain at index 3 with run_after: 1 to reset subcommand depth (avoids 'Too many sub commands')
-  if (nextIndex >= 3 && nextIndex % 3 === 0) {
-    Bot.run({
-      command: "/checkJoinResume " + nextIndex,
-      run_after: 1
-    });
-    return;
-  }
-
-  var nextChannel = queue[nextIndex];
-  Api.getChatMember({
-    chat_id: nextChannel.id,
-    user_id: user.telegramid,
-    on_result: "/onCheckJoin " + nextIndex,
-    on_error: "/onCheckJoin " + nextIndex
   });
   return;
 }
@@ -198,11 +206,7 @@ Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  if (effectiveParam.indexOf("batch_") === 0) {
-    Bot.runCommand("/downloadBatch " + effectiveParam, { verified: true });
-  } else {
-    Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
-  }
+  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
 } else {
   Api.sendMessage({
     chat_id: targetChatId,

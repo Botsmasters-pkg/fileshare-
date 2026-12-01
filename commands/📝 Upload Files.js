@@ -6,7 +6,7 @@
   folder: 
   answer: 
   keyboard: 
-  aliases: 
+  aliases: 📤 upload file, upload file, /upload
   group: 
 CMD*/
 
@@ -203,15 +203,16 @@ var reqPhoto = (reqMsg && reqMsg.photo) || (request && request.photo);
 var reqVideo = (reqMsg && reqMsg.video) || (request && request.video);
 var reqAudio = (reqMsg && reqMsg.audio) || (request && request.audio);
 var reqVoice = (reqMsg && reqMsg.voice) || (request && request.voice);
+var reqAnim = (reqMsg && reqMsg.animation) || (request && request.animation);
 var reqVideoNote = (reqMsg && reqMsg.video_note) || (request && request.video_note);
 
-var hasMedia = !!(reqDoc || (reqPhoto && reqPhoto.length > 0) || reqVideo || reqAudio || reqVoice || reqVideoNote);
+var hasMedia = !!(reqDoc || (reqPhoto && reqPhoto.length > 0) || reqVideo || reqAudio || reqVoice || reqAnim || reqVideoNote);
 
 var rawText = (reqMsg && reqMsg.text) || (request && request.text) || (message && message.trim() ? message.trim() : "");
-var isUploadCommand = (rawText === "📝 Upload Files" || rawText === "📄 Single Upload" || rawText === "/upload" || rawText === "/single");
+var isUploadCommand = (rawText === "📝 Upload Files" || rawText === "📤 Upload File" || rawText === "📄 Single Upload" || rawText === "/upload" || rawText === "/single");
 var hasText = (!hasMedia && rawText && !isUploadCommand && rawText.length > 0);
 
-var targetChat = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
+var targetChat = user.telegramid;
 
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) {
@@ -224,8 +225,27 @@ if (!isAdmin) {
 }
 
 if (!hasMedia && !hasText) {
-  // If admin calls upload without sending media or text, activate Single Upload mode directly
-  Bot.runCommand("/setUploadSingle");
+  var promptMsg = "📤 <b>Upload File (Admin Mode)</b>\n" +
+    "<code>———————————————————————</code>\n\n" +
+    "Send any <b>Photo, Video, Document, Audio, Voice, GIF, or Text</b> here (or forward from a channel).\n\n" +
+    "💡 <i>Each file immediately gets a permanent Unique Sharing Link and auto-posts to enabled Post Channels!</i>";
+
+  if (request && request.data && request.message) {
+    try {
+      Api.editMessageText({
+        message_id: request.message.message_id,
+        text: promptMsg,
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]] }
+      });
+      return;
+    } catch (e) {}
+  }
+  Api.sendMessage({
+    chat_id: targetChat,
+    text: promptMsg,
+    parse_mode: "HTML"
+  });
   return;
 }
 
@@ -287,6 +307,13 @@ if (hasText) {
   fileSize = reqVoice.file_size ? (Math.round(reqVoice.file_size / 1024) + " KB") : "N/A";
   fileType = "voice";
   mimeType = "audio/ogg";
+} else if (reqAnim) {
+  fileId = reqAnim.file_id;
+  uniqueId = reqAnim.file_unique_id;
+  fileName = reqAnim.file_name || ("Animation_" + uniqueId.slice(0, 8) + ".mp4");
+  fileSize = reqAnim.file_size ? (Math.round(reqAnim.file_size / 1024) + " KB") : "N/A";
+  fileType = "animation";
+  mimeType = reqAnim.mime_type || "video/mp4";
 } else if (reqVideoNote) {
   fileId = reqVideoNote.file_id;
   uniqueId = reqVideoNote.file_unique_id;
@@ -311,9 +338,6 @@ if (incomingCaption && (fileName.indexOf("Video_") === 0 || fileName.indexOf("Ph
     fileName = (firstLine.length > 45 ? firstLine.slice(0, 45) : firstLine) + ext;
   }
 }
-
-// Check Bulk Upload Mode
-var isBatchActive = (Bot.getProperty("user_batch_state_" + user.telegramid) === "active");
 
 // Helper to generate unique 24-character ID
 function genUniqueKey() {
@@ -346,7 +370,7 @@ if (!storageChannelId || storageChannelId === "@https:" || storageChannelId.inde
 
 // Backup to Storage Channel
 try {
-  var backupCaption = (isBatchActive ? "📦 <b>Bulk Item Backup</b>\n" : "📦 <b>New File Backup</b>\n") +
+  var backupCaption = "📦 <b>New File Backup</b>\n" +
     "<code>———————————————————————</code>\n" +
     "📁 <b>Name:</b> <code>" + escapeHtml(fileName) + "</code>\n" +
     "📊 <b>Size:</b> <code>" + escapeHtml(fileSize) + "</code>\n" +
@@ -365,6 +389,8 @@ try {
     Api.sendPhoto({ chat_id: storageChannelId, photo: fileId, caption: backupCaption, parse_mode: "HTML" });
   } else if (fileType === "video") {
     Api.sendVideo({ chat_id: storageChannelId, video: fileId, caption: backupCaption, parse_mode: "HTML" });
+  } else if (fileType === "animation") {
+    Api.sendAnimation({ chat_id: storageChannelId, animation: fileId, caption: backupCaption, parse_mode: "HTML" });
   } else if (fileType === "audio" || fileType === "voice") {
     Api.sendAudio({ chat_id: storageChannelId, audio: fileId, caption: backupCaption, parse_mode: "HTML" });
   } else {
@@ -403,18 +429,18 @@ Bot.setProperty("file_" + fileId, fileRecord, "json");
 Bot.setProperty("file_" + uniqueId, fileRecord, "json");
 Bot.setProperty(user.telegramid + "" + genFileId, fileRecord, "json");
 
-// Save to userFiles (capped at 50)
+// Save to userFiles (capped at 100)
 var uFiles = Bot.getProperty("userFiles_" + user.telegramid, []);
 if (!Array.isArray(uFiles)) uFiles = [];
 uFiles.unshift(fileRecord);
-if (uFiles.length > 50) uFiles = uFiles.slice(0, 50);
+if (uFiles.length > 100) uFiles = uFiles.slice(0, 100);
 Bot.setProperty("userFiles_" + user.telegramid, uFiles, "json");
 
 // Save to global uploads list for admin stats and export
 var allUploads = Bot.getProperty("uploads", []);
 if (!Array.isArray(allUploads)) allUploads = [];
 allUploads.unshift(fileRecord);
-if (allUploads.length > 200) allUploads = allUploads.slice(0, 200);
+if (allUploads.length > 500) allUploads = allUploads.slice(0, 500);
 Bot.setProperty("uploads", allUploads, "json");
 
 // Update total counters
@@ -423,42 +449,54 @@ Bot.setProperty("total_uploads_count", totUp, "integer");
 var totSucc = (Bot.getProperty("total_successful_uploads", 0) || 0) + 1;
 Bot.setProperty("total_successful_uploads", totSucc, "integer");
 
-// Sync to User property for Traffic dashboard
-try {
-  var uList = User.getProperty("userFileList", []);
-  if (!Array.isArray(uList)) { uList = []; }
-  uList.unshift({
-    file_unique_id: genFileId,
-    file_name: fileName,
-    file_type: fileType,
-    uniqueLink: uniqueLink
-  });
-  if (uList.length > 30) {
-    uList = uList.slice(0, 30);
+// Auto-post to Enabled Post Channels (error-isolated per channel)
+var postSummary = "";
+var isAutoPost = (Bot.getProperty("auto_post_enabled") !== false);
+if (isAutoPost) {
+  var postChannels = Bot.getProperty("postChannels", []);
+  if (Array.isArray(postChannels) && postChannels.length > 0) {
+    var enabledPC = [];
+    for (var pIdx = 0; pIdx < postChannels.length; pIdx++) {
+      if (postChannels[pIdx] && postChannels[pIdx].enabled !== false && postChannels[pIdx].id) {
+        enabledPC.push(postChannels[pIdx]);
+      }
+    }
+    if (enabledPC.length > 0) {
+      var pcCapSnippet = (fileRecord.caption && fileRecord.caption.length > 0) ? ("\n\n📝 " + fileRecord.caption.slice(0, 300)) : "";
+      var pcText = "📁 <b>" + escapeHtml(fileRecord.fileName) + "</b>\n" +
+        "<code>———————————————————————</code>\n" +
+        "🏷️ <b>Type:</b> <code>" + escapeHtml(fileRecord.fileType.toUpperCase()) + "</code> | 📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>" +
+        pcCapSnippet + "\n\n" +
+        "🔗 <b>Download Link:</b>\n<code>" + escapeHtml(uniqueLink) + "</code>";
+      var pcMarkup = {
+        inline_keyboard: [[{ text: "📥 Download File", url: uniqueLink, style: "primary" }]]
+      };
+      var pcSent = 0;
+      for (var cIdx = 0; cIdx < enabledPC.length; cIdx++) {
+        try {
+          Api.sendMessage({
+            chat_id: enabledPC[cIdx].id,
+            text: pcText,
+            parse_mode: "HTML",
+            reply_markup: pcMarkup
+          });
+          pcSent++;
+        } catch (errPc) {
+          try {
+            Api.sendMessage({
+              chat_id: enabledPC[cIdx].id,
+              text: pcText.replace(/<[^>]+>/g, ""),
+              reply_markup: pcMarkup
+            });
+            pcSent++;
+          } catch (errPc2) {}
+        }
+      }
+      postSummary = "📡 <b>Post Channels:</b> Posted to <b>" + pcSent + "/" + enabledPC.length + "</b> channels\n";
+    }
   }
-  User.setProperty("userFileList", uList, "json");
-} catch (e) {}
-
-// CASE 1: BULK UPLOAD MODE ACTIVE (Silent Upload!)
-if (isBatchActive) {
-  var bTemp = Bot.getProperty("batch_temp_" + user.telegramid, []);
-  if (!Array.isArray(bTemp)) bTemp = [];
-  bTemp.push(genFileId);
-  Bot.setProperty("batch_temp_" + user.telegramid, bTemp, "json");
-
-  // Save caption of first file as default batch caption if not set
-  var existingBatchCap = Bot.getProperty("batch_caption_" + user.telegramid, "");
-  if (!existingBatchCap && incomingCaption && incomingCaption.trim().length > 0) {
-    Bot.setProperty("batch_caption_" + user.telegramid, incomingCaption.trim(), "string");
-  }
-
-  // SILENT: User when uploading in bulk should receive NO messages until they tap [✅ Done]!
-  return;
 }
 
-// CASE 2: SINGLE UPLOAD MODE (Immediate Individual Delivery!)
-// If user sends 1 file or multiple files simultaneously in single mode:
-// Each file gets its own unique link and dashboard card immediately!
 var cleanCaption = balanceTelegramHtml(fileRecord.caption, false);
 var captionDisplay = "";
 if (fileType === "text") {
@@ -473,22 +511,24 @@ var cardMsg = "✅ <b>" + (fileType === "text" ? "Text Post" : "File") + " Uploa
   "📦 <b>Name:</b> <code>" + escapeHtml(fileRecord.fileName) + "</code>\n" +
   "📊 <b>Size:</b> <code>" + escapeHtml(fileRecord.fileSize) + "</code>\n" +
   "🏷️ <b>Type:</b> <code>" + escapeHtml(fileRecord.fileType.toUpperCase()) + "</code>\n" +
-  "📅 <b>Uploaded At:</b> <i>" + fileRecord.timestamp.slice(0, 19).replace('T', ' ') + "</i>\n\n" +
+  "📅 <b>Uploaded At:</b> <i>" + fileRecord.timestamp.slice(0, 19).replace('T', ' ') + "</i>\n" +
+  postSummary + "\n" +
   captionDisplay +
-  "🔗 <b>Unique Download Link:</b>\n" +
+  "🔗 <b>Unique Sharing Link:</b>\n" +
   "<code>" + escapeHtml(uniqueLink) + "</code>";
 
 var cardButtons = [
   [
-    { text: "📤 Share Link", url: "https://t.me/share/url?url=" + encodeURIComponent(uniqueLink) + "&text=" + encodeURIComponent("Download " + fileRecord.fileName + ":"), style: "primary" }
+    { text: "📋 Copy Sharing Link", callback_data: "/shareFile " + genFileId, style: "primary" },
+    { text: "📄 View File Details", callback_data: "/fileinfo " + genFileId, style: "primary" }
   ],
   [
-    { text: "✏️ Edit Caption", callback_data: "/editCaption " + genFileId, style: "primary" },
-    { text: "📊 Download Traffic", callback_data: "/fileTraffic " + genFileId, style: "primary" }
+    { text: "📊 Download History", callback_data: "/fileTraffic " + genFileId, style: "primary" },
+    { text: "📡 Post to Channels", callback_data: "/postToChannels " + genFileId, style: "primary" }
   ],
   [
     { text: "❌ Delete File", callback_data: "/deleteFile " + genFileId, style: "primary" },
-    { text: "🗂 My Files", callback_data: "/myfiles 1", style: "primary" }
+    { text: "📂 My Files", callback_data: "/myfiles 1", style: "primary" }
   ]
 ];
 

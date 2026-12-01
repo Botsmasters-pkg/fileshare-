@@ -94,8 +94,8 @@ if (!isAdmin) {
   return;
 }
 
-var traffic = Bot.getProperty("traffic_" + uniqueId, { count: 0, downloaders: [] });
-var dlCount = (traffic.downloaders && traffic.downloaders.length > 0) ? (function() {
+var traffic = Bot.getProperty("traffic_" + uniqueId, { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [] });
+var uniqueUsersCount = (typeof traffic.uniqueCount === "number") ? traffic.uniqueCount : ((traffic.downloaders && traffic.downloaders.length > 0) ? (function() {
   var s = {}; var c = 0;
   for (var i = 0; i < traffic.downloaders.length; i++) {
     if (traffic.downloaders[i] && traffic.downloaders[i].id && !s[traffic.downloaders[i].id]) {
@@ -103,9 +103,10 @@ var dlCount = (traffic.downloaders && traffic.downloaders.length > 0) ? (functio
     }
   }
   return c;
-})() : (traffic.count || 0);
+})() : (traffic.count || 0));
+var totalDownloadsCount = (typeof traffic.totalDownloads === "number") ? traffic.totalDownloads : uniqueUsersCount;
+
 var botUsername = (Bot.getProperty("bot_username") || (bot && bot.name) || "bot").replace("@", "");
-var targetFileId = file.fileId || file.file_id || uniqueId;
 var uniqueLink = file.uniqueLink || ("https://t.me/" + botUsername + "?start=" + uniqueId);
 var fType = (file.fileType || file.mimeType || "document").toUpperCase();
 
@@ -113,32 +114,30 @@ var cleanCaption = balanceTelegramHtml(file.caption, false);
 var captionDisplay = (cleanCaption && cleanCaption.trim() !== "") ?
   ("\n\n📝 <b>Caption:</b>\n" + cleanCaption.trim()) : "";
 
-var msg = "🗂 <b>File Dashboard</b>\n" +
+var msg = "📂 <b>File Details</b>\n" +
   "<code>———————————————————————</code>\n" +
   "📦 <b>Name:</b> <code>" + escapeHtml(file.fileName || "File") + "</code>\n" +
-  "📊 <b>Size:</b> <code>" + escapeHtml(file.fileSize || "N/A") + "</code>\n" +
   "🏷️ <b>Type:</b> <code>" + escapeHtml(fType) + "</code>\n" +
-  "📈 <b>Unique Downloads:</b> <b>" + dlCount + "</b>\n" +
-  "📅 <b>Uploaded At:</b> <i>" + escapeHtml(file.timestamp ? file.timestamp.slice(0, 19).replace('T', ' ') : "N/A") + "</i>" + captionDisplay + "\n\n" +
-  "🔗 <b>Unique Download Link:</b>\n" +
+  "📊 <b>Size:</b> <code>" + escapeHtml(file.fileSize || "N/A") + "</code>\n" +
+  "📅 <b>Upload Date:</b> <i>" + escapeHtml(file.timestamp ? file.timestamp.slice(0, 19).replace('T', ' ') : "N/A") + "</i>\n" +
+  "👥 <b>Total Unique Users:</b> <b>" + uniqueUsersCount + "</b>\n" +
+  "📥 <b>Total Downloads:</b> <b>" + totalDownloadsCount + "</b>" + captionDisplay + "\n\n" +
+  "🔗 <b>Unique Sharing Link:</b>\n" +
   "<code>" + escapeHtml(uniqueLink) + "</code>";
 
-var chatId = (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null);
-
-var isText = (fType === "TEXT");
-var dlButtonText = isText ? "📥 View / Get Text" : "📥 Download File";
+var chatId = user.telegramid;
 
 var inlkey = [
   [
-    { text: "❌ Delete File", callback_data: "/deleteFile " + uniqueId, style: "primary" },
-    { text: "📤 Share Link", url: "https://t.me/share/url?url=" + encodeURIComponent(uniqueLink) + "&text=" + encodeURIComponent("Download " + (file.fileName || "File") + ":"), style: "primary" }
+    { text: "📋 Copy Sharing Link", callback_data: "/shareFile " + uniqueId, style: "primary" },
+    { text: "📊 Download History (" + totalDownloadsCount + ")", callback_data: "/fileTraffic " + uniqueId, style: "primary" }
   ],
   [
-    { text: dlButtonText, callback_data: "/downloadDirect " + uniqueId, style: "primary" },
-    { text: "📊 Download Traffic (" + dlCount + ")", callback_data: "/fileTraffic " + uniqueId, style: "primary" }
+    { text: "📡 Post to Channels", callback_data: "/postToChannels " + uniqueId, style: "primary" },
+    { text: "❌ Delete File", callback_data: "/deleteFile " + uniqueId, style: "primary" }
   ],
   [
-    { text: "⬅️ Back to My Files", callback_data: "/myfiles", style: "primary" }
+    { text: "⬅️ Back to My Files", callback_data: "/myfiles 1", style: "primary" }
   ]
 ];
 

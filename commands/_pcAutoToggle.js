@@ -1,5 +1,5 @@
 /*CMD
-  command: /fcReactivate
+  command: /pcAutoToggle
   help: 
   need_reply: false
   auto_retry_time: 
@@ -10,11 +10,13 @@
   group: 
 CMD*/
 
+if (!user) return;
+
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
-if (params) {
-  Bot.runCommand("/fcSelectTimer " + params.trim());
-} else {
-  Bot.runCommand("/fcTimerMenu");
-}
+var current = Bot.getProperty("auto_post_enabled");
+var nextVal = (current === false) ? true : false;
+Bot.setProperty("auto_post_enabled", nextVal, "boolean");
+
+Bot.runCommand("/adminPostChannels");
