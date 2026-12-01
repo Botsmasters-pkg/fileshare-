@@ -98,22 +98,18 @@ try {
   Api.sendChatAction({ chat_id: user.telegramid, action: (checkParam && checkParam !== "none") ? "upload_document" : "typing" });
 } catch (e) {}
 
-// Chunked Parallel Force Join Waves (max 3 parallel calls per wave -> guaranteed <= 5 subcommands total!)
-var waveEnd = Math.min(3, channelsToVerify.length);
-var runId = Date.now().toString(36) + "_" + Math.floor(Math.random() * 100000);
-Bot.setProperty("v_meta_" + user.telegramid, {
-  runId: runId,
-  count: channelsToVerify.length,
-  waveEnd: waveEnd,
-  param: checkParam,
-  queue: channelsToVerify
-}, "json");
-
-for (var idx = 0; idx < waveEnd; idx++) {
-  Api.getChatMember({
-    chat_id: channelsToVerify[idx].id,
-    user_id: user.telegramid,
-    on_result: "/onCheckJoin " + runId + " " + idx,
-    on_error: "/onCheckJoin " + runId + " " + idx
-  });
+if (Bot.getProperty("live_verified_" + user.telegramid)) {
+  Bot.setProperty("live_verified_" + user.telegramid, "", "string");
 }
+if (Bot.getProperty("verify_missing_" + user.telegramid, []).length > 0) {
+  Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
+}
+Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
+Bot.setProperty("verify_param_" + user.telegramid, checkParam, "string");
+
+Api.getChatMember({
+  chat_id: channelsToVerify[0].id,
+  user_id: user.telegramid,
+  on_result: "/onCheckJoin 0",
+  on_error: "/onCheckJoin 0"
+});

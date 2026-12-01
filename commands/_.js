@@ -275,6 +275,13 @@ if (incomingText) {
     return;
   }
 
+  // Handle pasted shareable links directly in chat (e.g. https://t.me/MyBot?start=BQADAQAD...)
+  var pastedLinkMatch = t.match(/https?:\/\/(?:t\.me|telegram\.me)\/[A-Za-z0-9_]+\?start=([A-Za-z0-9_-]+)/i);
+  if (pastedLinkMatch && pastedLinkMatch[1]) {
+    Bot.runCommand("/start " + pastedLinkMatch[1]);
+    return;
+  }
+
   if (!isAdmin) {
     Api.sendMessage({
       chat_id: user.telegramid,

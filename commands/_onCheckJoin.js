@@ -10,18 +10,13 @@
   group: 
 CMD*/
 
-if (!user || !params) return;
+if (!user) return;
 
-var parts = params.trim().split(/\s+/);
-var runId = parts[0];
-var index = parseInt(parts[1] || "0");
+var index = parseInt((params || "0").trim());
+var queue = Bot.getProperty("verify_queue_" + user.telegramid, []);
+var ch = queue[index];
 
-var meta = Bot.getProperty("v_meta_" + user.telegramid);
-if (!meta || meta.runId !== runId || !Array.isArray(meta.queue) || !meta.queue[index]) {
-  return;
-}
-
-var ch = meta.queue[index];
+if (!ch) return;
 
 function hasJoinRequest(chObj, uId) {
   if (chObj.type === "public") return false;
@@ -36,46 +31,49 @@ var status = (options && options.result && options.result.status) ? options.resu
 var isMember = (status === "member" || status === "administrator" || status === "creator" || (status === "restricted" && options.result.is_member));
 var isVerified = isMember || (status !== "kicked" && hasJoinRequest(ch, user.telegramid));
 
-// Atomic per-channel result
-Bot.setProperty("v_res_" + runId + "_" + index, isVerified ? "1" : "0", "string");
+var checkParam = Bot.getProperty("verify_param_" + user.telegramid, "none");
+var missingList = Bot.getProperty("verify_missing_" + user.telegramid, []);
+if (!Array.isArray(missingList)) { missingList = []; }
 
-var waveEnd = meta.waveEnd || meta.count;
-
-// Wait until all parallel calls in the current wave have completed
-for (var w = 0; w < waveEnd; w++) {
-  var res = (w === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + w);
-  if (!res) {
-    return;
+if (!isVerified) {
+  var alreadyAdded = false;
+  for (var mIdx = 0; mIdx < missingList.length; mIdx++) {
+    if (missingList[mIdx] && missingList[mIdx].id === ch.id) {
+      alreadyAdded = true;
+      break;
+    }
+  }
+  if (!alreadyAdded) {
+    missingList.push(ch);
+    Bot.setProperty("verify_missing_" + user.telegramid, missingList, "json");
   }
 }
 
-// If more channels remain beyond this wave, launch next parallel wave in a fresh task (resets subcommand limit!)
-if (waveEnd < meta.count) {
-  var waveLockKey = "v_wave_" + runId + "_" + waveEnd;
-  if (Bot.getProperty(waveLockKey)) return;
-  Bot.setProperty(waveLockKey, true, "boolean");
+var nextIndex = index + 1;
+while (nextIndex < queue.length && hasJoinRequest(queue[nextIndex], user.telegramid)) {
+  nextIndex++;
+}
 
-  Bot.run({
-    command: "/checkJoinResume " + runId + " " + waveEnd,
-    run_after: 1
+if (nextIndex < queue.length) {
+  // Break execution chain every 2 API checks so even nested callers (* -> /start) stay strictly <= 5 commands
+  if (nextIndex >= 2 && nextIndex % 2 === 0) {
+    Bot.run({
+      command: "/checkJoinResume " + nextIndex,
+      run_after: 1
+    });
+    return;
+  }
+
+  Api.getChatMember({
+    chat_id: queue[nextIndex].id,
+    user_id: user.telegramid,
+    on_result: "/onCheckJoin " + nextIndex,
+    on_error: "/onCheckJoin " + nextIndex
   });
   return;
 }
 
-// Final completion lock
-if (Bot.getProperty("v_done_" + runId)) return;
-Bot.setProperty("v_done_" + runId, true, "boolean");
-
-var missingList = [];
-for (var k = 0; k < meta.count; k++) {
-  var finalRes = (k === index) ? (isVerified ? "1" : "0") : Bot.getProperty("v_res_" + runId + "_" + k);
-  if (finalRes !== "1") {
-    missingList.push(meta.queue[k]);
-  }
-}
-
-var checkParam = meta.param || "none";
-
+// All enabled channels have been checked live!
 if (missingList.length > 0) {
   if (checkParam && checkParam !== "none") {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
@@ -117,10 +115,12 @@ if (missingList.length > 0) {
 }
 
 // 🟢 ALL CHANNELS VERIFIED LIVE! Deliver file immediately
+Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
+
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");
-  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true, runId: runId });
+  Bot.runCommand("/downloadDirect " + effectiveParam, { verified: true });
 } else {
   Api.sendMessage({
     chat_id: user.telegramid,
