@@ -78,7 +78,7 @@ if (!isUserRecorded || !rawStartParam) {
   } catch (e) {}
 }
 
-var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
+var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
 
 if (isAdmin) {
   if (!rawStartParam) {
