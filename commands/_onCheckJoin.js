@@ -107,9 +107,10 @@ if (missingList.length > 0) {
     chat_id: user.telegramid,
     text: "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
       "You must join the missing channel" + (missingList.length > 1 ? "s" : "") + " below to unlock your file.\n\n" +
-      "👉 Click <b>JOIN</b> for each channel below, then click <b>I Have Joined - Check Membership</b>:",
+      "👉 Click <b>JOIN</b> for each channel below, then click <b>I Have Joined - Check Membership</b> (or join to auto-unlock):",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: grid }
+    reply_markup: { inline_keyboard: grid },
+    on_result: "/onPromptSent " + user.telegramid
   });
   return;
 }

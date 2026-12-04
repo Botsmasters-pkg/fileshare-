@@ -12,7 +12,7 @@ CMD*/
 
 if (!user) return;
 
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
 function escapeHtml(str) {
@@ -21,6 +21,42 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+if (!Bot.getProperty("default_force_seeded_v1")) {
+  var fcSeed = Bot.getProperty("forceChannels", []);
+  if (!Array.isArray(fcSeed)) fcSeed = [];
+  var seedMap = {};
+  for (var si = 0; si < fcSeed.length; si++) {
+    if (fcSeed[si] && fcSeed[si].id) {
+      seedMap[fcSeed[si].id.toString().toLowerCase()] = true;
+    }
+  }
+  var defaultForces = [
+    { id: "@BotXHere", name: "@BotXHere", type: "public", link: "https://t.me/BotXHere" },
+    { id: "@TOXIC_ADMINN", name: "@TOXIC_ADMINN", type: "public", link: "https://t.me/TOXIC_ADMINN" }
+  ];
+  var seedChanged = false;
+  for (var df = 0; df < defaultForces.length; df++) {
+    if (!seedMap[defaultForces[df].id.toLowerCase()]) {
+      fcSeed.push({
+        id: defaultForces[df].id,
+        name: defaultForces[df].name,
+        type: defaultForces[df].type,
+        link: defaultForces[df].link,
+        addedAt: Date.now(),
+        expiryTime: 0,
+        configuredMinutes: 0,
+        expired: false,
+        enabled: true
+      });
+      seedChanged = true;
+    }
+  }
+  if (seedChanged) {
+    Bot.setProperty("forceChannels", fcSeed, "json");
+  }
+  Bot.setProperty("default_force_seeded_v1", true, "boolean");
 }
 
 var rawChannels = Bot.getProperty("forceChannels", []);
@@ -111,6 +147,10 @@ for (var i = 0; i < forceChannels.length; i++) {
 // Save any auto-expired updates
 Bot.setProperty("forceChannels", forceChannels, "json");
 
+var enforceAdmin = (Bot.getProperty("enforce_admin_force_join") === true);
+inlkey.push([
+  { text: enforceAdmin ? "🛡️ Check Admin on Links: ON" : "🛡️ Check Admin on Links: OFF", callback_data: "/fcAdminToggle", style: "primary" }
+]);
 inlkey.push([
   { text: "➕ Add Channel", callback_data: "/fcAdd", style: "primary" },
   { text: "➕ Add Multiple", callback_data: "/fcAddMultiple", style: "primary" }

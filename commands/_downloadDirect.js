@@ -20,8 +20,8 @@ if (options && options.runId) {
 
 // Fast-path: Skip redundant DB reads when already live-verified in this execution chain
 if (!(options && options.verified === true)) {
-  var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
-  if (!isAdmin) {
+  var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || user.is_admin || (user.telegramid == Bot.getProperty("admin_id"));
+  if (!isAdmin || Bot.getProperty("enforce_admin_force_join") === true) {
     var forceChannels = Bot.getProperty("forceChannels", []);
     var nowTime = Date.now();
     var hasActiveChannels = false;
@@ -32,6 +32,17 @@ if (!(options && options.verified === true)) {
       if (!fch.expired && (fch.expiryTime <= 0 || nowTime < fch.expiryTime)) {
         hasActiveChannels = true;
         break;
+      }
+    }
+    if (!hasActiveChannels && Bot.getProperty("require_post_channels_join") !== false) {
+      var pChans = Bot.getProperty("postChannels", []);
+      if (Array.isArray(pChans)) {
+        for (var pc = 0; pc < pChans.length; pc++) {
+          if (pChans[pc] && pChans[pc].enabled !== false && pChans[pc].id) {
+            hasActiveChannels = true;
+            break;
+          }
+        }
       }
     }
     if (hasActiveChannels) {

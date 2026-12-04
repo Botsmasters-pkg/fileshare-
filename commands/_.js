@@ -25,11 +25,15 @@ if (request && request.chat_join_request) {
       var uName = chatObj.username.toLowerCase().replace("@", "");
       Bot.setProperty("join_req_@" + uName + "_" + uId, true, "boolean");
     }
+    var pendingReqFile = Bot.getProperty("pending_file_" + uId, "");
+    if (pendingReqFile && pendingReqFile !== "none") {
+      Bot.runCommand("/autoCheckJoin " + uId);
+    }
   }
   return;
 }
 
-// 2. Live Chat Member Updates (Leave / Kick / Join)
+// 2. Live Chat Member Updates (Leave / Kick / Auto-Deliver on Join)
 if (request && request.chat_member) {
   var cMember = request.chat_member;
   var cChatId = (cMember.chat && cMember.chat.id) ? cMember.chat.id.toString() : "";
@@ -41,9 +45,18 @@ if (request && request.chat_member) {
     var noPrefix = cChatId.replace(/^-100|^-/, "");
     Bot.setProperty("join_req_" + cChatId + "_" + uTargetId, false, "boolean");
     Bot.setProperty("join_req_" + noPrefix + "_" + uTargetId, false, "boolean");
+    Bot.setProperty("live_verified_" + uTargetId, "", "string");
     if (cMember.chat && cMember.chat.username) {
       var uName = cMember.chat.username.toLowerCase().replace("@", "");
       Bot.setProperty("join_req_@" + uName + "_" + uTargetId, false, "boolean");
+    }
+  } else if (uTargetId && cChatId && (!targetUser || !targetUser.is_bot)) {
+    var isJoinedNow = (newStatus === "member" || newStatus === "administrator" || newStatus === "creator" || (newStatus === "restricted" && cMember.new_chat_member && cMember.new_chat_member.is_member));
+    if (isJoinedNow) {
+      var pendingAutoFile = Bot.getProperty("pending_file_" + uTargetId, "");
+      if (pendingAutoFile && pendingAutoFile !== "none") {
+        Bot.runCommand("/autoCheckJoin " + uTargetId);
+      }
     }
   }
   return;
@@ -69,7 +82,7 @@ if (!cachedUser || (curBotId && !Bot.getProperty("bot_username_verified_" + curB
   }
 }
 
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 var adminState = Bot.getProperty("admin_state_" + user.telegramid, "");
 
 var incomingText = "";

@@ -30,7 +30,44 @@ if (!checkParam || checkParam === "none") {
   checkParam = Bot.getProperty("pending_file_" + user.telegramid, "none") || "none";
 }
 
+if (!Bot.getProperty("default_force_seeded_v1")) {
+  var fcSeed = Bot.getProperty("forceChannels", []);
+  if (!Array.isArray(fcSeed)) fcSeed = [];
+  var seedMap = {};
+  for (var si = 0; si < fcSeed.length; si++) {
+    if (fcSeed[si] && fcSeed[si].id) {
+      seedMap[fcSeed[si].id.toString().toLowerCase()] = true;
+    }
+  }
+  var defaultForces = [
+    { id: "@BotXHere", name: "@BotXHere", type: "public", link: "https://t.me/BotXHere" },
+    { id: "@TOXIC_ADMINN", name: "@TOXIC_ADMINN", type: "public", link: "https://t.me/TOXIC_ADMINN" }
+  ];
+  var seedChanged = false;
+  for (var df = 0; df < defaultForces.length; df++) {
+    if (!seedMap[defaultForces[df].id.toLowerCase()]) {
+      fcSeed.push({
+        id: defaultForces[df].id,
+        name: defaultForces[df].name,
+        type: defaultForces[df].type,
+        link: defaultForces[df].link,
+        addedAt: Date.now(),
+        expiryTime: 0,
+        configuredMinutes: 0,
+        expired: false,
+        enabled: true
+      });
+      seedChanged = true;
+    }
+  }
+  if (seedChanged) {
+    Bot.setProperty("forceChannels", fcSeed, "json");
+  }
+  Bot.setProperty("default_force_seeded_v1", true, "boolean");
+}
+
 var forceChannels = Bot.getProperty("forceChannels", []);
+if (!Array.isArray(forceChannels)) forceChannels = [];
 var now = Date.now();
 var activeChannels = [];
 var seenIds = {};
@@ -60,6 +97,29 @@ for (var i = 0; i < forceChannels.length; i++) {
 }
 if (channelsModified) {
   try { Bot.setProperty("forceChannels", forceChannels, "json"); } catch (e) {}
+}
+
+if (Bot.getProperty("require_post_channels_join") !== false) {
+  var postChannels = Bot.getProperty("postChannels", []);
+  if (Array.isArray(postChannels)) {
+    for (var pi = 0; pi < postChannels.length; pi++) {
+      var pch = postChannels[pi];
+      if (!pch || pch.enabled === false || !pch.id) continue;
+      var pKey = pch.id.toString().toLowerCase().trim();
+      if (!pKey || seenIds[pKey]) continue;
+      seenIds[pKey] = true;
+      var pLink = pch.link || "";
+      if (!pLink && pch.id.toString().indexOf("@") === 0) {
+        pLink = "https://t.me/" + pch.id.toString().replace("@", "");
+      }
+      activeChannels.push({
+        id: pch.id,
+        name: pch.name || pch.id,
+        type: pch.type || "public",
+        link: pLink
+      });
+    }
+  }
 }
 
 function hasJoinRequest(chObj, uId) {

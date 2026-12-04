@@ -12,7 +12,7 @@ CMD*/
 
 if (!user) return;
 
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
 function escapeHtml(str) {
@@ -65,26 +65,38 @@ if (hasForward) {
     skipped.push(fwId + " (duplicate)");
   }
 } else {
-  var tokens = rawText.split(/[\r\n,\s]+/);
+  var lines = rawText.split(/[\r\n]+/);
+  var tokens = (lines.length === 1 && rawText.indexOf("|") === -1) ? rawText.split(/[,\s]+/) : lines;
   for (var i = 0; i < tokens.length; i++) {
-    var tok = tokens[i].trim();
-    if (!tok) continue;
+    var rawTok = tokens[i].trim();
+    if (!rawTok) continue;
+
+    var tok = rawTok;
+    var customLink = "";
+    if (rawTok.indexOf("|") !== -1) {
+      var pipeParts = rawTok.split("|");
+      tok = pipeParts[0].trim();
+      customLink = (pipeParts[1] || "").trim();
+    }
 
     var chId = "";
     var chType = "public";
+    var chLink = customLink;
     if (tok.indexOf("http") === 0 || tok.indexOf("t.me/") !== -1 || tok.indexOf("telegram.me/") !== -1) {
       if (tok.indexOf("/+") !== -1 || tok.indexOf("joinchat") !== -1) {
-        skipped.push(tok + " (invite link unsupported for posting, use -100 ID)");
+        skipped.push(tok + " (invite link unsupported for posting, use -100 ID | inviteLink)");
         continue;
       }
       var cleanU = tok.replace(/https?:\/\/(t\.me|telegram\.me)\//i, "").replace("@", "").replace(/\/.*/, "").trim();
       if (cleanU) {
         chId = "@" + cleanU;
         chType = "public";
+        if (!chLink) chLink = "https://t.me/" + cleanU;
       }
     } else if (tok.indexOf("@") === 0 && tok.length > 2) {
       chId = "@" + tok.replace("@", "").trim();
       chType = "public";
+      if (!chLink) chLink = "https://t.me/" + tok.replace("@", "").trim();
     } else if (tok.match(/^-100\d{6,}$/) || tok.match(/^-\d{6,}$/) || tok.match(/^\d{8,}$/)) {
       chId = tok;
       if (chId.indexOf("-") !== 0) {
@@ -102,6 +114,7 @@ if (hasForward) {
         id: chId,
         name: chId,
         type: chType,
+        link: chLink,
         enabled: true,
         addedAt: Date.now()
       });

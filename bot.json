@@ -2,5 +2,5 @@
   "bb_sync_version":"1.0",
   "name":"FileStoreToxicBot",
   "csv_url":null,
-  "git_remote":"git@github.com:Botsmasters-pkg/privatefile-share-.git"
+  "git_remote":"git@github.com:Botsmasters-pkg/fileshare-.git"
 }

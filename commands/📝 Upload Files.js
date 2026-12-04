@@ -214,7 +214,7 @@ var hasText = (!hasMedia && rawText && !isUploadCommand && rawText.length > 0);
 
 var targetChat = user.telegramid;
 
-var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
+var isAdmin = (user.telegramid == 8805712913 || user.telegramid == "8805712913") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) {
   Api.sendMessage({
     chat_id: targetChat,
