@@ -55,16 +55,16 @@ if (chatType && chatType !== "channel") {
     "🛡️ <b>Security Safeguard:</b>\n" +
     "Your active storage channel (<code>" + escapeHtml(prevStorage) + "</code>) remains <b>unchanged</b>.";
 
-  var errorKeyboard = [
-    [{ text: "⚙️ Set New Storage Channel", style: "primary" }],
-    [{ text: "⬅️ Back to Admin Panel", style: "primary" }]
+  var errorKeyb = [
+    [{ text: "⚙️ Set New Storage Channel", callback_data: "/setNewStorage", style: "primary" }],
+    [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
   ];
 
   Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: invalidTypeMsg,
+    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+    text: invalidTypeMsg,
     parse_mode: "HTML",
-    reply_markup: { keyboard: errorKeyboard, resize_keyboard: true }
+    reply_markup: { inline_keyboard: errorKeyb }
   });
   return;
 }
@@ -97,15 +97,14 @@ var successMsg = "🎉 <b>Storage Channel Successfully Connected & Verified!</b>
   "• <b>Status:</b> 🟢 <b>Active Storage Destination</b>\n\n" +
   "✅ <i>All future uploaded photos, videos, documents, and media will automatically be backed up to this channel!</i>";
 
-var primaryKeyboard = [
-  [{ text: "⚙️ Set New Storage Channel", style: "primary" }],
-  [{ text: "🏷️ Storage Channel", style: "primary" }],
-  [{ text: "⬅️ Back to Admin Panel", style: "primary" }]
+var successKeyb = [
+  [{ text: "🏷️ Storage Settings", callback_data: "/adminStorage", style: "primary" }],
+  [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
 ];
 
 Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
   text: successMsg,
   parse_mode: "HTML",
-  reply_markup: { keyboard: primaryKeyboard, resize_keyboard: true }
+  reply_markup: { inline_keyboard: successKeyb }
 });

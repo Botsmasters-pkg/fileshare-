@@ -53,7 +53,6 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
-// Exact 10 Admin Panel Options (Section 8)
 var keyb = [
   [
     { text: "📤 Upload File", callback_data: "📝 Upload Files", style: "primary" },
@@ -65,17 +64,14 @@ var keyb = [
   ],
   [
     { text: "📡 Post Channel", callback_data: "/adminPostChannels", style: "primary" },
-    { text: "➕ Add Multiple Post Channels", callback_data: "/pcAddMultiple", style: "primary" }
+    { text: "📢 Force Channels", callback_data: "/adminForceChannel", style: "primary" }
   ],
   [
-    { text: "📢 Force Channels", callback_data: "/adminForceChannel", style: "primary" },
-    { text: "👥 User Management", callback_data: "/adminUsers 1", style: "primary" }
+    { text: "👥 User Management", callback_data: "/adminUsers 1", style: "primary" },
+    { text: "📈 Bot Statistics", callback_data: "/adminStats", style: "primary" }
   ],
   [
-    { text: "📈 Bot Statistics", callback_data: "/adminStats", style: "primary" },
-    { text: "⚙️ Bot Settings", callback_data: "/adminSettings", style: "primary" }
-  ],
-  [
+    { text: "⚙️ Bot Settings", callback_data: "/adminSettings", style: "primary" },
     { text: "⬅️ Back to Main Menu", callback_data: "/showMenu", style: "primary" }
   ]
 ];

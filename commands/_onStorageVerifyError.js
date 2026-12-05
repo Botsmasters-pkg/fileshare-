@@ -51,15 +51,14 @@ var failMsg = "❌ <b>Storage Channel Verification Failed!</b>\n" +
   "• Active storage channel remains: <code>" + escapeHtml(currentStorage) + "</code>\n" +
   "• No settings were changed.";
 
-var failKeyboard = [
-  [{ text: "⚙️ Set New Storage Channel", style: "primary" }],
-  [{ text: "🏷️ Storage Channel", style: "primary" }],
-  [{ text: "⬅️ Back to Admin Panel", style: "primary" }]
+var failKeyb = [
+  [{ text: "⚙️ Set New Storage Channel", callback_data: "/setNewStorage", style: "primary" }],
+  [{ text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }]
 ];
 
 Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
   text: failMsg,
   parse_mode: "HTML",
-  reply_markup: { keyboard: failKeyboard, resize_keyboard: true }
+  reply_markup: { inline_keyboard: failKeyb }
 });

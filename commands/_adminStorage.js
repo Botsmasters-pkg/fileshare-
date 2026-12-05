@@ -54,13 +54,7 @@ var keyb = [
   [{ text: "⬅️ Back to Bot Settings", callback_data: "/adminSettings", style: "primary" }]
 ];
 
-var storagePrimaryKeyboard = [
-  [{ text: "⚙️ Set New Storage Channel", style: "primary" }],
-  [{ text: "🔄 Restore Default Storage", style: "primary" }],
-  [{ text: "⬅️ Back to Admin Panel", style: "primary" }]
-];
-
-if (request.data) {
+if (request && request.data && request.message) {
   Api.editMessageText({
     message_id: request.message.message_id,
     text: msg,
@@ -69,9 +63,9 @@ if (request.data) {
   });
 } else {
   Api.sendMessage({
-    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: msg,
+    chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
+    text: msg,
     parse_mode: "HTML",
-    reply_markup: { keyboard: storagePrimaryKeyboard, resize_keyboard: true }
+    reply_markup: { inline_keyboard: keyb }
   });
 }

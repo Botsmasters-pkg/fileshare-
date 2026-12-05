@@ -150,7 +150,7 @@ if (incomingText === "❌ Cancel" || incomingText === "⬅️ Cancel" || incomin
 if (isAdmin && adminState) {
   Bot.setProperty("temp_last_text_" + user.telegramid, incomingText, "string");
 
-  if (adminState === "waiting_fc_ref" || adminState === "waiting_fc_chatid" || adminState === "waiting_fc_public" || adminState === "waiting_fc_channel" || adminState === "waiting_fc_id") {
+  if (adminState === "waiting_fc_ref") {
     Bot.runCommand("/fcSaveChannel " + incomingText);
     return;
   }
@@ -173,10 +173,6 @@ if (isAdmin && adminState) {
   }
   if (adminState === "waiting_fc_link") {
     Bot.runCommand("/fcSaveChannelLink " + incomingText);
-    return;
-  }
-  if (adminState === "waiting_fc_multiple") {
-    Bot.runCommand("/fcSaveMultiple " + incomingText);
     return;
   }
   if (adminState === "waiting_fc_remove_select") {
@@ -311,62 +307,20 @@ if (incomingText) {
       Bot.runCommand("/fcAdd");
       return;
     }
-    if (t === "➕ Add Multiple Channels" || low.indexOf("add multiple channels") !== -1) {
-      Bot.runCommand("/fcAddMultiple");
-      return;
-    }
-    if (t === "📋 List Channels" || t === "📄 View Channel List" || t === "📄 List Channels" || low.indexOf("view channel list") !== -1 || low.indexOf("list channel") !== -1) {
+    if (t === "📋 List Channels" || low === "list channels") {
       Bot.runCommand("/fcList");
       return;
     }
-    if (t === "🔁 Enable/Disable Channel" || low === "enable/disable channel" || low.indexOf("enable/disable") !== -1) {
+    if (t === "🔁 Enable/Disable Channel" || low === "enable/disable channel") {
       Bot.runCommand("/fcToggleMenu");
       return;
     }
-    var chConfirmMatch = t.match(/Yes[,\s]+(?:Remove\s+Channel|Remove)\s+(\d+)/i);
-    if (chConfirmMatch) {
-      Bot.runCommand("/fcRemoveConfirm " + (parseInt(chConfirmMatch[1]) - 1));
-      return;
-    }
-    var chRemoveMatch = t.match(/^[❌\s]*Remove\s+Channel\s+(\d+)/i);
-    if (chRemoveMatch) {
-      Bot.runCommand("/fcRemovePrompt " + (parseInt(chRemoveMatch[1]) - 1));
-      return;
-    }
-    if (t === "🗑 Remove Channel" || t === "🗑️ Remove Channel" || t === "❌ Remove Channel" || low === "remove channel" || low === "/removechannel") {
+    if (t === "🗑 Remove Channel" || t === "🗑️ Remove Channel" || low === "remove channel" || low === "/removechannel") {
       Bot.runCommand("/fcRemoveMenu");
-      return;
-    }
-    if (t === "Public" || t === "📢 Public Channel" || low.indexOf("public channel") !== -1) {
-      Bot.runCommand("/fcStepType public");
-      return;
-    }
-    if (t === "Private" || t === "🔒 Private Channel" || low.indexOf("private channel") !== -1) {
-      Bot.runCommand("/fcStepType private");
-      return;
-    }
-    if (t === "Join Request" || t === "📩 Private Request Channel" || low.indexOf("request channel") !== -1) {
-      Bot.runCommand("/fcStepType request");
-      return;
-    }
-    if (t === "🗑️ Clear All Channels" || low.indexOf("clear all") !== -1) {
-      Bot.runCommand("/clearForce");
       return;
     }
     if (t === "🔙 Back") {
       Bot.runCommand("/admin");
-      return;
-    }
-    if (t === "⬅️ Cancel & Back" || t === "⬅️ Back to Force Channels" || low.indexOf("back to force") !== -1) {
-      Bot.runCommand("/adminForceChannel");
-      return;
-    }
-    if (t === "⚙️ Set New Storage Channel" || low.indexOf("set new storage") !== -1 || low === "/setstorage" || low === "/setnewstorage") {
-      Bot.runCommand("/setNewStorage");
-      return;
-    }
-    if (t === "🔄 Restore Default Storage" || low.indexOf("restore default") !== -1 || low === "/resetstoragedefault") {
-      Bot.runCommand("/resetStorageDefault");
       return;
     }
     if (t === "⬅️ Back to Admin Panel" || low.indexOf("back to admin") !== -1) {
