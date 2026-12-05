@@ -23,7 +23,9 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
-var hasForward = request && request.message && request.message.forward_from_chat;
+var reqMsgObj = (request && request.message) ? request.message : request;
+var fwChatObj = (reqMsgObj && reqMsgObj.forward_from_chat) ? reqMsgObj.forward_from_chat : ((reqMsgObj && reqMsgObj.forward_origin && reqMsgObj.forward_origin.chat) ? reqMsgObj.forward_origin.chat : null);
+var hasForward = !!fwChatObj;
 
 // Extract actual user input cleanly
 var text = "";
@@ -60,7 +62,7 @@ var link = "";
 var name = "";
 
 if (hasForward) {
-  var fwChat = request.message.forward_from_chat;
+  var fwChat = fwChatObj;
   id = fwChat.id.toString();
   name = fwChat.title || id;
   if (type === "public" && fwChat.username) {
@@ -69,21 +71,34 @@ if (hasForward) {
   }
 } else if (text) {
   if (type === "public") {
-    if (text.indexOf("http") === 0 || text.indexOf("t.me/") !== -1) {
-      link = text.indexOf("http") === 0 ? text : ("https://" + text);
-      var cleanUser = text.replace(/https?:\/\/t\.me\//i, "").replace("@", "").replace(/\/.*/, "").trim();
-      id = "@" + cleanUser;
-      name = id;
+    if (text.indexOf("/+") !== -1 || text.indexOf("joinchat") !== -1) {
+      Api.sendMessage({
+        chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+        text: "⚠️ <b>Private invite links are for Private / Private Request channels!</b>\n\nFor Public channel, send a public link like <code>https://t.me/ChannelName</code> or <code>@ChannelName</code>.\nFor private/request invite links, select <b>🔒 Private Channel</b> or <b>📩 Private Request Channel</b>.",
+        parse_mode: "HTML",
+        reply_markup: { keyboard: [[{ text: "❌ Cancel", style: "primary" }]], resize_keyboard: true }
+      });
+      return;
+    }
+    if (text.indexOf("http") === 0 || text.indexOf("t.me/") !== -1 || text.indexOf("telegram.me/") !== -1) {
+      var cleanUser = text.replace(/https?:\/\/(t\.me|telegram\.me)\//i, "").replace("@", "").replace(/[/?#].*/, "").trim();
+      if (cleanUser && cleanUser.match(/^[A-Za-z0-9_]{3,}$/)) {
+        id = "@" + cleanUser;
+        name = id;
+        link = "https://t.me/" + cleanUser;
+      }
     } else {
-      var clean = text.replace("@", "").trim();
-      id = "@" + clean;
-      name = id;
-      link = "https://t.me/" + clean;
+      var clean = text.replace("@", "").replace(/[/?#\s].*/, "").trim();
+      if (clean && clean.match(/^[A-Za-z0-9_]{3,}$/)) {
+        id = "@" + clean;
+        name = id;
+        link = "https://t.me/" + clean;
+      }
     }
   } else {
     // Private or Join Request channel:
-    // Check if user provided BOTH Chat ID and Invite Link on the same line:
-    var tokens = text.split(/\s+/);
+    // Accept both Chat ID and Invite Link separated by space, newline, or '|'
+    var tokens = text.split(/[\s|]+/);
     var foundId = "";
     var foundLink = "";
 
@@ -94,6 +109,9 @@ if (hasForward) {
         foundLink = tok.indexOf("http") === 0 ? tok : ("https://" + tok);
       } else if (tok.match(/^-?100\d+$/) || tok.match(/^-\d+$/) || tok.match(/^\d{8,}$/)) {
         foundId = tok;
+        if (foundId.indexOf("-") !== 0) {
+          foundId = "-100" + foundId.replace(/^100/, "");
+        }
       }
     }
 
@@ -112,11 +130,11 @@ if (hasForward) {
         "👉 <b>Now send the Numeric Chat ID of this Channel:</b>\n" +
         "• Example: <code>-1004307092136</code>\n" +
         "• Or simply forward any post from the channel to auto-detect ID!\n\n" +
-        "<i>(Telegram requires the numeric Chat ID so the bot can verify members)</i>";
+        "<i>(Telegram requires the numeric Chat ID so the bot can detect members/requests)</i>";
 
       Api.sendMessage({
         chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
-  text: promptChatIdMsg,
+        text: promptChatIdMsg,
         parse_mode: "HTML",
         reply_markup: {
           keyboard: [[{ text: "❌ Cancel", style: "primary" }]],
@@ -131,7 +149,7 @@ if (hasForward) {
 
       if (potentialId.match(/^-?100\d+$/) || potentialId.match(/^-\d+$/) || potentialId.match(/^\d{8,}$/)) {
         id = potentialId;
-        if (!id.startsWith("-")) {
+        if (id.indexOf("-") !== 0) {
           id = "-100" + id.replace(/^100/, "");
         }
         name = id;
@@ -201,36 +219,48 @@ Bot.setProperty("temp_fc_type_" + user.telegramid, "", "string");
 
 var finalLink = link || ("https://t.me/" + id.replace("@", ""));
 
-// Clean up any corrupt entries first
+// Clean up any corrupt entries & update existing channel if same ID
 var cleanedChannels = [];
+var updatedExisting = false;
 for (var c = 0; c < forceChannels.length; c++) {
   var fc = forceChannels[c];
   if (fc && fc.id && fc.id.indexOf("/fc") === -1 && (!fc.link || fc.link.indexOf("/fc") === -1)) {
+    if (fc.id.toString().toLowerCase() === id.toString().toLowerCase()) {
+      fc.name = name || fc.name || id;
+      fc.type = type;
+      fc.link = finalLink;
+      fc.enabled = true;
+      fc.expired = false;
+      updatedExisting = true;
+    }
     cleanedChannels.push(fc);
   }
 }
 
-var newChannel = {
-  id: id,
-  name: name || id,
-  type: type,
-  link: finalLink,
-  addedAt: Date.now(),
-  expiryTime: 0,
-  configuredMinutes: 0,
-  expired: false,
-  enabled: true
-};
-
-cleanedChannels.push(newChannel);
+if (!updatedExisting) {
+  cleanedChannels.push({
+    id: id,
+    name: name || id,
+    type: type,
+    link: finalLink,
+    addedAt: Date.now(),
+    expiryTime: 0,
+    configuredMinutes: 0,
+    expired: false,
+    enabled: true
+  });
+}
 Bot.setProperty("forceChannels", cleanedChannels, "json");
 
-var successMsg = "✅ <b>Force Channel Added Successfully!</b>\n" +
+var requestNote = (type === "request") ?
+  "\n\n⚡ <b>Auto-Verify Active:</b> Pending join requests are verified automatically (no admin approval needed). Make sure the bot has <b>Invite Users via Link</b> admin permission." : "";
+
+var successMsg = "✅ <b>Force Channel " + (updatedExisting ? "Updated" : "Added") + " Successfully!</b>\n" +
   "<code>———————————————————————</code>\n\n" +
   "• <b>Channel Target:</b> <code>" + escapeHtml(id) + "</code>\n" +
   "• <b>Channel Type:</b> <code>" + type.toUpperCase() + "</code>\n" +
   "• <b>Channel Link:</b> " + escapeHtml(finalLink) + "\n" +
-  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>";
+  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>" + requestNote;
 
 var successKeyboard = [
   [

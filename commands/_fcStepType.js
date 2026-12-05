@@ -30,27 +30,27 @@ if (type === "public") {
   Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_public", "string");
   msg = "📢 <b>Add Public Channel</b>\n" +
     "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send the Channel Username or Public Link:</b>\n" +
+    "👉 <b>Send only the Public Channel Link or @Username:</b>\n" +
+    "• Link: <code>https://t.me/MyChannel</code>\n" +
     "• Username: <code>@MyChannel</code>\n" +
-    "• Public Link: <code>https://t.me/MyChannel</code>\n" +
-    "• Or simply forward any post from that channel here!\n\n" +
-    "<i>(Make sure the bot is added as Administrator in the channel)</i>";
+    "• Or forward any post from that channel here.\n\n" +
+    "<i>(Bot must be Administrator in the channel)</i>";
 } else if (type === "request") {
   Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_chatid", "string");
-  msg = "📩 <b>Add Private Join Request Channel (Step 1/2)</b>\n" +
+  msg = "📩 <b>Add Private Join Request Channel</b>\n" +
     "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send the Numeric Chat ID of this Channel:</b>\n" +
-    "• Example: <code>-1004307092136</code>\n" +
-    "• Or simply forward any post from that channel here to auto-detect ID!\n\n" +
-    "<i>(After sending Chat ID, the bot will ask for the Join Request Invite Link in Step 2)</i>";
+    "👉 <b>Send Channel Chat ID &amp; Join Request Link:</b>\n" +
+    "• Send both together: <code>-1004307092136 | https://t.me/+InviteLink</code>\n" +
+    "• Or send Chat ID <code>-1004307092136</code> (or forward a post) — bot will ask for the link in Step 2.\n\n" +
+    "⚡ <i>Note: Pending join requests are verified automatically (Admin approval NOT required). Give the bot 'Invite Users via Link' admin right in the channel.</i>";
 } else {
   Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_chatid", "string");
-  msg = "🔒 <b>Add Private Channel (Step 1/2)</b>\n" +
+  msg = "🔒 <b>Add Private Channel</b>\n" +
     "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send the Numeric Chat ID of this Channel:</b>\n" +
-    "• Example: <code>-1004307092136</code>\n" +
-    "• Or simply forward any post from that channel here to auto-detect ID!\n\n" +
-    "<i>(After sending Chat ID, the bot will ask for the Private Invite Link in Step 2)</i>";
+    "👉 <b>Send Channel Chat ID &amp; Private Invite Link:</b>\n" +
+    "• Send both together: <code>-1004307092136 | https://t.me/+InviteLink</code>\n" +
+    "• Or send Chat ID <code>-1004307092136</code> (or forward a post) — bot will ask for the link in Step 2.\n\n" +
+    "<i>(Bot must be Administrator in the channel)</i>";
 }
 
 var cancelPrimaryKeyboard = [

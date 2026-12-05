@@ -69,6 +69,7 @@ function hasJoinReq(chObj, uId) {
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
             Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+            Bot.getProperty("join_req_-100" + noPrefix + "_" + uId) ||
             Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
 }
 

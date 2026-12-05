@@ -18,6 +18,7 @@ function hasJoinRequest(chObj, uId) {
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
             Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+            Bot.getProperty("join_req_-100" + noPrefix + "_" + uId) ||
             Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
 }
 
@@ -47,16 +48,27 @@ if (missingList.length > 0) {
     Bot.setProperty("pending_file_" + user.telegramid, checkParam, "string");
   }
 
+  var oldPromptId = Bot.getProperty("pending_prompt_msg_" + user.telegramid, "");
+  if (oldPromptId) {
+    try { Api.deleteMessage({ chat_id: user.telegramid, message_id: parseInt(oldPromptId) }); } catch (e) {}
+  }
+
   var grid = [];
   var row = [];
+  var hasReqCh = false;
   for (var i = 0; i < missingList.length; i++) {
     var uCh = missingList[i];
-    var uLink = uCh.link || ("https://t.me/" + uCh.id.replace("@", ""));
-    if (uLink.indexOf("http") !== 0) {
+    if (uCh.type === "request") hasReqCh = true;
+    var uLink = (uCh.link || "").trim();
+    if (!uLink && uCh.id && uCh.id.toString().indexOf("@") === 0) {
+      uLink = "https://t.me/" + uCh.id.toString().replace("@", "");
+    }
+    if (uLink && uLink.indexOf("http") !== 0 && uLink.indexOf("-") !== 0) {
       uLink = "https://t.me/" + uLink.replace("@", "");
     }
+    if (!uLink || uLink.indexOf("http") !== 0) continue;
     row.push({
-      text: "📢 JOIN" + (uCh.name && uCh.name !== uCh.id ? (" " + uCh.name.slice(0, 12)) : (" #" + (i + 1))),
+      text: (uCh.type === "request" ? "📩 REQUEST " : "📢 JOIN ") + (uCh.name && uCh.name !== uCh.id ? uCh.name.slice(0, 12) : ("#" + (i + 1))),
       url: uLink,
       style: "primary"
     });
@@ -74,7 +86,8 @@ if (missingList.length > 0) {
     chat_id: user.telegramid,
     text: "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
       "You must join the missing channel" + (missingList.length > 1 ? "s" : "") + " below to unlock your file.\n\n" +
-      "👉 Click <b>JOIN</b> for each channel below, then click <b>I Have Joined - Check Membership</b> (or join to auto-unlock):",
+      (hasReqCh ? "📩 <i>For Private Request channels, simply tap the button and send a Join Request — it verifies automatically without admin approval!</i>\n\n" : "") +
+      "👉 Tap each button below, then click <b>I Have Joined - Check Membership</b> (or join to auto-unlock):",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: grid },
     on_result: "/onPromptSent " + user.telegramid
@@ -83,6 +96,7 @@ if (missingList.length > 0) {
 }
 
 Bot.setProperty("live_verified_" + user.telegramid, "verified", "string");
+Bot.setProperty("pending_prompt_msg_" + user.telegramid, "", "string");
 var effectiveParam = (checkParam && checkParam !== "none") ? checkParam : Bot.getProperty("pending_file_" + user.telegramid, "");
 if (effectiveParam && effectiveParam !== "none") {
   Bot.setProperty("pending_file_" + user.telegramid, "", "string");

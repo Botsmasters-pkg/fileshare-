@@ -201,6 +201,7 @@ function hasJoinRequest(chObj, uId) {
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
             Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+            Bot.getProperty("join_req_-100" + noPrefix + "_" + uId) ||
             Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
 }
 
@@ -236,9 +237,12 @@ if (Bot.getProperty("live_verified_" + user.telegramid)) {
 if (Bot.getProperty("verify_missing_" + user.telegramid, []).length > 0) {
   Bot.setProperty("verify_missing_" + user.telegramid, [], "json");
 }
-Bot.setProperty("pending_file_" + user.telegramid, rawStartParam || "", "string");
+if (rawStartParam) {
+  Bot.setProperty("pending_file_" + user.telegramid, rawStartParam, "string");
+}
+var effectiveStartParam = rawStartParam || Bot.getProperty("pending_file_" + user.telegramid, "") || "none";
 Bot.setProperty("verify_queue_" + user.telegramid, channelsToVerify, "json");
-Bot.setProperty("verify_param_" + user.telegramid, rawStartParam || "none", "string");
+Bot.setProperty("verify_param_" + user.telegramid, effectiveStartParam, "string");
 
 Api.getChatMember({
   chat_id: channelsToVerify[0].id,

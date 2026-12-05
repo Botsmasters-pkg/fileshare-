@@ -98,13 +98,13 @@ for (var i = 0; i < rawLines.length; i++) {
         skipped.push(tok + " (invite link needs Chat ID | Link)");
         continue;
       }
-      var cleanU = tok.replace(/https?:\/\/(t\.me|telegram\.me)\//i, "").replace("@", "").replace(/\/.*/, "").trim();
+      var cleanU = tok.replace(/https?:\/\/(t\.me|telegram\.me)\//i, "").replace("@", "").replace(/[/?#].*/, "").trim();
       if (cleanU) {
         chId = "@" + cleanU;
         chLink = "https://t.me/" + cleanU;
       }
     } else if (tok.indexOf("@") === 0 && tok.length > 2) {
-      var cleanU2 = tok.replace("@", "").trim();
+      var cleanU2 = tok.replace("@", "").replace(/[/?#].*/, "").trim();
       chId = "@" + cleanU2;
       chLink = "https://t.me/" + cleanU2;
     } else {

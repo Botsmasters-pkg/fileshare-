@@ -25,6 +25,7 @@ function hasJoinReq(chObj, uId) {
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
             Bot.getProperty("join_req_" + noPrefix + "_" + uId) ||
+            Bot.getProperty("join_req_-100" + noPrefix + "_" + uId) ||
             Bot.getProperty("join_req_" + rId.toLowerCase() + "_" + uId));
 }
 
@@ -85,14 +86,20 @@ if (missingList.length === 0) {
 if (promptMsgId && fileParam && fileParam !== "none") {
   var grid = [];
   var row = [];
+  var hasReqCh = false;
   for (var i = 0; i < missingList.length; i++) {
     var uCh = missingList[i];
-    var uLink = uCh.link || ("https://t.me/" + uCh.id.replace("@", ""));
-    if (uLink.indexOf("http") !== 0) {
+    if (uCh.type === "request") hasReqCh = true;
+    var uLink = (uCh.link || "").trim();
+    if (!uLink && uCh.id && uCh.id.toString().indexOf("@") === 0) {
+      uLink = "https://t.me/" + uCh.id.toString().replace("@", "");
+    }
+    if (uLink && uLink.indexOf("http") !== 0 && uLink.indexOf("-") !== 0) {
       uLink = "https://t.me/" + uLink.replace("@", "");
     }
+    if (!uLink || uLink.indexOf("http") !== 0) continue;
     row.push({
-      text: "📢 JOIN" + (uCh.name && uCh.name !== uCh.id ? (" " + uCh.name.slice(0, 12)) : (" #" + (i + 1))),
+      text: (uCh.type === "request" ? "📩 REQUEST " : "📢 JOIN ") + (uCh.name && uCh.name !== uCh.id ? uCh.name.slice(0, 12) : ("#" + (i + 1))),
       url: uLink,
       style: "primary"
     });
@@ -111,7 +118,8 @@ if (promptMsgId && fileParam && fileParam !== "none") {
       message_id: parseInt(promptMsgId),
       text: "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
         "You must join the remaining channel" + (missingList.length > 1 ? "s" : "") + " below to unlock your file.\n\n" +
-        "👉 Click <b>JOIN</b> below (or join to auto-unlock):",
+        (hasReqCh ? "📩 <i>For Private Request channels, simply tap the button and send a Join Request — it verifies automatically without admin approval!</i>\n\n" : "") +
+        "👉 Tap each button below (or join to auto-unlock):",
       parse_mode: "HTML",
       reply_markup: { inline_keyboard: grid }
     });

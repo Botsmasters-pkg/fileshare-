@@ -161,7 +161,9 @@ try {
   var firstOnly = uInfo.first_name || uFull;
   var uName = (uInfo.username || "").replace("@", "");
   var isoNow = new Date().toISOString();
-  var displayTime = isoNow.slice(0, 10) + " " + isoNow.slice(11, 19);
+  var datePart = isoNow.slice(0, 10);
+  var timePart = isoNow.slice(11, 19);
+  var displayTime = datePart + " " + timePart;
 
   var perUserKey = "dl_user_" + trafficKey + "_" + targetUid;
   var perUserRec = Bot.getProperty(perUserKey);
@@ -182,5 +184,90 @@ try {
   }
   Bot.setProperty(perUserKey, perUserRec, "json");
   Bot.setProperty("user_dl_count_" + targetUid, (Bot.getProperty("user_dl_count_" + targetUid, 0) || 0) + 1, "integer");
+
+  if (isNewUnique) {
+    var uDlFiles = Bot.getProperty("user_dl_files_" + targetUid, []);
+    if (!Array.isArray(uDlFiles)) uDlFiles = [];
+    if (uDlFiles.indexOf(trafficKey) === -1) {
+      uDlFiles.push(trafficKey);
+      if (uDlFiles.length > 500) uDlFiles = uDlFiles.slice(-500);
+      Bot.setProperty("user_dl_files_" + targetUid, uDlFiles, "json");
+    }
+    Bot.setProperty("total_unique_downloads_count", (Bot.getProperty("total_unique_downloads_count", 0) || 0) + 1, "integer");
+  }
+
+  var traffic = Bot.getProperty("traffic_" + trafficKey, { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] });
+  if (!traffic || typeof traffic !== "object") {
+    traffic = { count: 0, uniqueCount: 0, totalDownloads: 0, downloaders: [], history: [] };
+  }
+  if (!Array.isArray(traffic.downloaders)) traffic.downloaders = [];
+  if (!Array.isArray(traffic.history)) traffic.history = [];
+
+  var cleanDownloaders = [];
+  var seenIds = {};
+  var foundInList = false;
+  for (var k = 0; k < traffic.downloaders.length; k++) {
+    var entry = traffic.downloaders[k];
+    if (entry && entry.id && !seenIds[entry.id]) {
+      seenIds[entry.id] = true;
+      if (entry.id == targetUid) {
+        foundInList = true;
+        entry.date = displayTime;
+        entry.name = uFull;
+        entry.firstName = firstOnly;
+        entry.username = uName;
+        entry.downloads = perUserRec.downloads;
+      }
+      cleanDownloaders.push(entry);
+    }
+  }
+  if (!foundInList) {
+    cleanDownloaders.push({
+      id: targetUid,
+      name: uFull,
+      firstName: firstOnly,
+      username: uName,
+      downloads: perUserRec.downloads,
+      date: displayTime,
+      firstDate: perUserRec.firstAt
+    });
+  }
+  if (cleanDownloaders.length > 100) cleanDownloaders = cleanDownloaders.slice(-100);
+  traffic.downloaders = cleanDownloaders;
+  traffic.uniqueCount = isNewUnique
+    ? Math.max(cleanDownloaders.length, (typeof traffic.uniqueCount === "number" ? traffic.uniqueCount : cleanDownloaders.length - 1) + 1)
+    : Math.max(cleanDownloaders.length, (typeof traffic.uniqueCount === "number" ? traffic.uniqueCount : cleanDownloaders.length));
+  traffic.count = traffic.uniqueCount;
+  traffic.totalDownloads = (typeof traffic.totalDownloads === "number" ? traffic.totalDownloads : Math.max(0, traffic.history.length)) + 1;
+  traffic.history.push({
+    userId: targetUid,
+    username: uName,
+    firstName: firstOnly,
+    fileName: targetFileName,
+    fileId: trafficKey,
+    date: datePart,
+    time: timePart,
+    timestamp: isoNow
+  });
+  if (traffic.history.length > 150) traffic.history = traffic.history.slice(-150);
+  Bot.setProperty("traffic_" + trafficKey, traffic, "json");
+
   Bot.setProperty("total_downloads_count", (Bot.getProperty("total_downloads_count", 0) || 0) + 1, "integer");
+
+  var downloadLogs = Bot.getProperty("downloadLogs", []);
+  if (!Array.isArray(downloadLogs)) downloadLogs = [];
+  downloadLogs.push({
+    fileId: trafficKey,
+    fileUniqueId: trafficKey,
+    fileName: targetFileName,
+    downloaderId: targetUid,
+    downloaderFirstName: firstOnly,
+    downloaderName: uFull,
+    downloaderUsername: uName,
+    date: datePart,
+    time: timePart,
+    timestamp: isoNow
+  });
+  if (downloadLogs.length > 200) downloadLogs = downloadLogs.slice(-200);
+  Bot.setProperty("downloadLogs", downloadLogs, "json");
 } catch (logErr) {}

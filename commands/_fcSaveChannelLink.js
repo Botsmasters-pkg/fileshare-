@@ -97,37 +97,49 @@ Bot.setProperty("temp_fc_type_" + user.telegramid, "", "string");
 Bot.setProperty("temp_fc_link_" + user.telegramid, "", "string");
 Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
 
-// Clean existing corrupted channels
+// Clean existing corrupted channels & update if same ID exists
 var cleaned = [];
+var updatedExisting = false;
 for (var k = 0; k < forceChannels.length; k++) {
   var item = forceChannels[k];
   if (item && item.id && item.id.indexOf("/fc") === -1 && (!item.link || item.link.indexOf("/fc") === -1)) {
+    if (item.id.toString().toLowerCase() === id.toString().toLowerCase()) {
+      item.name = name || item.name || id;
+      item.type = type;
+      item.link = link;
+      item.enabled = true;
+      item.expired = false;
+      updatedExisting = true;
+    }
     cleaned.push(item);
   }
 }
 
-var newChannel = {
-  id: id,
-  name: name || id,
-  type: type,
-  link: link,
-  addedAt: Date.now(),
-  expiryTime: 0,
-  configuredMinutes: 0,
-  expired: false,
-  enabled: true
-};
-
-cleaned.push(newChannel);
+if (!updatedExisting) {
+  cleaned.push({
+    id: id,
+    name: name || id,
+    type: type,
+    link: link,
+    addedAt: Date.now(),
+    expiryTime: 0,
+    configuredMinutes: 0,
+    expired: false,
+    enabled: true
+  });
+}
 Bot.setProperty("forceChannels", cleaned, "json");
 
+var requestNote = (type === "request") ?
+  "\n\n⚡ <b>Auto-Verify Active:</b> Pending join requests are verified automatically (no admin approval needed). Make sure the bot has <b>Invite Users via Link</b> admin permission." : "";
+
 // Use HTML with escapeHtml to prevent errors with underscores in URLs (e.g. +eC3I_WcwKBgwYjVl)
-var successMsg = "✅ <b>Force Channel Added Successfully!</b>\n" +
+var successMsg = "✅ <b>Force Channel " + (updatedExisting ? "Updated" : "Added") + " Successfully!</b>\n" +
   "<code>———————————————————————</code>\n\n" +
   "• <b>Channel Target:</b> <code>" + escapeHtml(id) + "</code>\n" +
   "• <b>Channel Type:</b> <code>" + type.toUpperCase() + "</code>\n" +
   "• <b>Channel Link:</b> " + escapeHtml(link) + "\n" +
-  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>";
+  "• <b>Status:</b> 🟢 <b>ENABLED &amp; Active</b>" + requestNote;
 
 var successKeyboard = [
   [

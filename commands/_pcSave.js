@@ -23,7 +23,15 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
-var hasForward = request && request.message && request.message.forward_from_chat;
+var fwChatObj = null;
+if (request && request.message) {
+  if (request.message.forward_from_chat) {
+    fwChatObj = request.message.forward_from_chat;
+  } else if (request.message.forward_origin && request.message.forward_origin.chat) {
+    fwChatObj = request.message.forward_origin.chat;
+  }
+}
+var hasForward = !!fwChatObj;
 var rawText = (params && params.trim()) ? params.trim() : ((request && request.message && request.message.text) ? request.message.text.trim() : "");
 rawText = rawText.replace(/^\/pcSave\s*/i, "").trim();
 
@@ -47,7 +55,7 @@ var added = [];
 var skipped = [];
 
 if (hasForward) {
-  var fw = request.message.forward_from_chat;
+  var fw = fwChatObj;
   var fwId = fw.username ? ("@" + fw.username) : fw.id.toString();
   var fwName = fw.title || fwId;
   var fwType = fw.username ? "public" : "private";
@@ -87,7 +95,7 @@ if (hasForward) {
         skipped.push(tok + " (invite link unsupported for posting, use -100 ID | inviteLink)");
         continue;
       }
-      var cleanU = tok.replace(/https?:\/\/(t\.me|telegram\.me)\//i, "").replace("@", "").replace(/\/.*/, "").trim();
+      var cleanU = tok.replace(/https?:\/\/(?:t\.me|telegram\.me)\//i, "").replace("@", "").replace(/[/?#].*/, "").trim();
       if (cleanU) {
         chId = "@" + cleanU;
         chType = "public";

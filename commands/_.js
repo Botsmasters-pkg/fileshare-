@@ -21,6 +21,7 @@ if (request && request.chat_join_request) {
     var noPrefix = cId.replace(/^-100|^-/, "");
     Bot.setProperty("join_req_" + cId + "_" + uId, true, "boolean");
     Bot.setProperty("join_req_" + noPrefix + "_" + uId, true, "boolean");
+    Bot.setProperty("join_req_-100" + noPrefix + "_" + uId, true, "boolean");
     if (chatObj.username) {
       var uName = chatObj.username.toLowerCase().replace("@", "");
       Bot.setProperty("join_req_@" + uName + "_" + uId, true, "boolean");
@@ -45,6 +46,7 @@ if (request && request.chat_member) {
     var noPrefix = cChatId.replace(/^-100|^-/, "");
     Bot.setProperty("join_req_" + cChatId + "_" + uTargetId, false, "boolean");
     Bot.setProperty("join_req_" + noPrefix + "_" + uTargetId, false, "boolean");
+    Bot.setProperty("join_req_-100" + noPrefix + "_" + uTargetId, false, "boolean");
     Bot.setProperty("live_verified_" + uTargetId, "", "string");
     if (cMember.chat && cMember.chat.username) {
       var uName = cMember.chat.username.toLowerCase().replace("@", "");
@@ -129,6 +131,8 @@ if (isAdmin && adminState) {
     var storageInput = incomingText;
     if (request && request.message && request.message.forward_from_chat) {
       storageInput = request.message.forward_from_chat.id.toString();
+    } else if (request && request.message && request.message.forward_origin && request.message.forward_origin.chat) {
+      storageInput = request.message.forward_origin.chat.id.toString();
     }
     Bot.runCommand("/onSetStorage " + storageInput);
     return;
