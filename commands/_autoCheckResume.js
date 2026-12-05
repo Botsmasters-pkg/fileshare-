@@ -18,7 +18,7 @@ if (!targetUid) return;
 var queue = Bot.getProperty("auto_queue_" + targetUid, []);
 
 function hasJoinReq(chObj, uId) {
-  if (chObj.type === "public") return false;
+  if (chObj.type !== "request") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||

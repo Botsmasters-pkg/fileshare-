@@ -15,9 +15,14 @@ if (!user) return;
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
-// Clear any dangling admin text state
+// Clear any dangling Force Channel admin states
 Bot.setProperty("admin_state_" + user.telegramid, "", "string");
 Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
+Bot.setProperty("temp_fc_id_" + user.telegramid, "", "string");
+Bot.setProperty("temp_fc_name_" + user.telegramid, "", "string");
+Bot.setProperty("temp_fc_link_" + user.telegramid, "", "string");
+Bot.setProperty("temp_fc_type_" + user.telegramid, "", "string");
+Bot.setProperty("temp_fc_remove_idx_" + user.telegramid, "", "string");
 
 if (!Bot.getProperty("default_force_seeded_v1")) {
   var fcSeed = Bot.getProperty("forceChannels", []);
@@ -41,6 +46,7 @@ if (!Bot.getProperty("default_force_seeded_v1")) {
         type: defaultForces[df].type,
         link: defaultForces[df].link,
         addedAt: Date.now(),
+        addedTime: new Date().toISOString(),
         expiryTime: 0,
         configuredMinutes: 0,
         expired: false,
@@ -56,6 +62,7 @@ if (!Bot.getProperty("default_force_seeded_v1")) {
 }
 
 var rawChannels = Bot.getProperty("forceChannels", []);
+if (!Array.isArray(rawChannels)) rawChannels = [];
 var forceChannels = [];
 for (var k = 0; k < rawChannels.length; k++) {
   var c = rawChannels[k];
@@ -67,56 +74,47 @@ if (forceChannels.length !== rawChannels.length) {
   Bot.setProperty("forceChannels", forceChannels, "json");
 }
 
-var activeCount = 0;
+var enabledCount = 0;
 var disabledCount = 0;
-var expiredCount = 0;
-var now = Date.now();
-
 for (var i = 0; i < forceChannels.length; i++) {
-  var ch = forceChannels[i];
-  if (ch.enabled === false) {
+  if (forceChannels[i].enabled === false) {
     disabledCount++;
-  } else if (!ch.expired && (ch.expiryTime === 0 || now < ch.expiryTime)) {
-    activeCount++;
   } else {
-    expiredCount++;
+    enabledCount++;
   }
 }
 
-// Primary Keyboard with style: "primary"
-var fcPrimaryKeyboard = [
+// ReplyKeyboardMarkup with native Telegram button styles (primary, success, danger)
+var fcReplyKeyboard = [
   [
-    { text: "➕ Add Channel", style: "primary" },
-    { text: "➕ Add Multiple Channels", style: "primary" }
+    { text: "➕ Add Channel", style: "success" },
+    { text: "📋 List Channels", style: "primary" }
   ],
   [
-    { text: "📄 View Channel List", style: "primary" },
-    { text: "❌ Remove Channel", style: "primary" }
+    { text: "🗑 Remove Channel", style: "danger" },
+    { text: "🔁 Enable/Disable Channel", style: "primary" }
   ],
   [
-    { text: "⬅️ Back to Admin Panel", style: "primary" }
+    { text: "🔙 Back", style: "primary" }
   ]
 ];
 
-var msg = "🔧 <b>Force Join Channel Management</b>\n" +
+var msg = "📢 <b>FORCE CHANNELS</b>\n" +
   "<code>———————————————————————</code>\n\n" +
-  "Manage mandatory subscription channels (Public, Private, Join Request).\n\n" +
-  "📊 <b>Overview:</b>\n" +
-  "• Enabled &amp; Active: <b>" + activeCount + "</b>\n" +
-  "• Disabled Channels: <b>" + disabledCount + "</b>\n" +
-  "• Expired Channels: <b>" + expiredCount + "</b>\n" +
-  "• Total Channels: <b>" + forceChannels.length + "</b>\n\n" +
-  "<i>Note: Use View Channel List to Enable/Disable or Remove individual channels. Disabled channels are never checked.</i>";
+  "• ✅ Enabled: <b>" + enabledCount + "</b>\n" +
+  "• 🚫 Disabled: <b>" + disabledCount + "</b>\n" +
+  "• 📋 Total: <b>" + forceChannels.length + "</b>\n\n" +
+  "Select an action from the menu below:";
 
-if (request.data) {
+if (request && request.data && request.message) {
   try {
     Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" });
   } catch (e) {}
 }
 
 Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : user.telegramid,
   text: msg,
   parse_mode: "HTML",
-  reply_markup: { keyboard: fcPrimaryKeyboard, resize_keyboard: true }
+  reply_markup: { keyboard: fcReplyKeyboard, resize_keyboard: true }
 });

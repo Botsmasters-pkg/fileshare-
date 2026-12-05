@@ -68,7 +68,7 @@ var keyb = [
     { text: "➕ Add Multiple Post Channels", callback_data: "/pcAddMultiple", style: "primary" }
   ],
   [
-    { text: "📋 Manage Force Join Channels", callback_data: "/adminForceChannel", style: "primary" },
+    { text: "📢 Force Channels", callback_data: "/adminForceChannel", style: "primary" },
     { text: "👥 User Management", callback_data: "/adminUsers 1", style: "primary" }
   ],
   [

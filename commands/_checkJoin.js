@@ -128,7 +128,7 @@ if (Bot.getProperty("require_post_channels_join") !== false) {
 }
 
 function hasJoinRequest(chObj, uId) {
-  if (chObj.type === "public") return false;
+  if (chObj.type !== "request") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
@@ -152,7 +152,7 @@ if (channelsToVerify.length === 0) {
   } else {
     Api.sendMessage({
       chat_id: user.telegramid,
-      text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
+      text: "✅ <b>Verified</b>\n<code>———————————————————————</code>\n\nAll channels verified successfully. You now have full access to download files.",
       parse_mode: "HTML"
     });
     Bot.runCommand("/showMenu");

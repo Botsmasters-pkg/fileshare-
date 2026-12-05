@@ -64,7 +64,7 @@ if (Bot.getProperty("require_post_channels_join") !== false) {
 }
 
 function hasJoinReq(chObj, uId) {
-  if (chObj.type === "public") return false;
+  if (chObj.type !== "request") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||

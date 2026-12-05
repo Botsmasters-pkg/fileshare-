@@ -45,6 +45,7 @@ if (!Bot.getProperty("default_force_seeded_v1")) {
         type: defaultForces[df].type,
         link: defaultForces[df].link,
         addedAt: Date.now(),
+        addedTime: new Date().toISOString(),
         expiryTime: 0,
         configuredMinutes: 0,
         expired: false,
@@ -60,13 +61,11 @@ if (!Bot.getProperty("default_force_seeded_v1")) {
 }
 
 var rawChannels = Bot.getProperty("forceChannels", []);
-var now = Date.now();
-
-// Clean up any corrupted legacy entries
+if (!Array.isArray(rawChannels)) rawChannels = [];
 var forceChannels = [];
 for (var k = 0; k < rawChannels.length; k++) {
   var c = rawChannels[k];
-  if (c && c.id && c.id.indexOf("/fc") === -1 && c.name !== "/fcStepName" && c.id !== "/fcStepId" && (!c.link || c.link.indexOf("/fc") === -1)) {
+  if (c && c.id && c.id.indexOf("/fc") === -1 && (!c.link || c.link.indexOf("/fc") === -1)) {
     forceChannels.push(c);
   }
 }
@@ -74,107 +73,48 @@ if (forceChannels.length !== rawChannels.length) {
   Bot.setProperty("forceChannels", forceChannels, "json");
 }
 
-if (!forceChannels || forceChannels.length === 0) {
-  var emptyMsg = "📄 <b>Force Join Channel List</b>\n<code>———————————————————————</code>\n\n<i>No force join channels configured yet.</i>";
-  var emptyInl = [
-    [
-      { text: "➕ Add Channel", callback_data: "/fcAdd", style: "primary" },
-      { text: "➕ Add Multiple Channels", callback_data: "/fcAddMultiple", style: "primary" }
-    ],
-    [{ text: "⬅️ Back to Force Channels", callback_data: "/adminForceChannel", style: "primary" }]
-  ];
-  if (request && request.data && request.message) {
-    try {
-      Api.editMessageText({
-        message_id: request.message.message_id,
-        text: emptyMsg,
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: emptyInl }
-      });
-      return;
-    } catch (e) {}
-  }
+var fcReplyKeyboard = [
+  [
+    { text: "➕ Add Channel", style: "success" },
+    { text: "📋 List Channels", style: "primary" }
+  ],
+  [
+    { text: "🗑 Remove Channel", style: "danger" },
+    { text: "🔁 Enable/Disable Channel", style: "primary" }
+  ],
+  [
+    { text: "🔙 Back", style: "primary" }
+  ]
+];
+
+if (forceChannels.length === 0) {
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: emptyMsg,
+    text: "📋 <b>FORCE CHANNELS</b>\n\n<i>No force join channels configured yet.</i>",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: emptyInl }
+    reply_markup: { keyboard: fcReplyKeyboard, resize_keyboard: true }
   });
   return;
 }
 
-var txt = "📄 <b>Force Join Channels (" + forceChannels.length + ")</b>\n<code>———————————————————————</code>\n\n";
-var inlkey = [];
-
+var txt = "📋 <b>FORCE CHANNELS</b>\n\n";
 for (var i = 0; i < forceChannels.length; i++) {
   var ch = forceChannels[i];
-  var isExpired = ch.expired || (ch.expiryTime > 0 && now >= ch.expiryTime);
-  if (isExpired && !ch.expired) {
-    ch.expired = true;
-  }
-
   var isEnabled = (ch.enabled !== false);
-  var enableTxt = isEnabled ? "🟢 ENABLED" : "🔴 DISABLED";
-  var statusTxt = isExpired ? "🔴 EXPIRED" : "🟢 ACTIVE";
-  var remainingTxt = "Permanent";
+  var statusEmoji = isEnabled ? "✅" : "🚫";
+  var typeLabel = (ch.type === "request") ? "Join Request" : (ch.type === "private" ? "Private" : "Public");
+  var chTitle = ch.name || ch.id;
+  var chLink = ch.link || ((ch.id && ch.id.toString().indexOf("@") === 0) ? ("https://t.me/" + ch.id.toString().replace("@", "")) : "N/A");
 
-  if (ch.expiryTime > 0) {
-    if (isExpired) {
-      remainingTxt = "Expired";
-    } else {
-      var remMs = ch.expiryTime - now;
-      var remHours = Math.floor(remMs / (1000 * 60 * 60));
-      var remMins = Math.floor((remMs % (1000 * 60 * 60)) / (1000 * 60));
-      remainingTxt = remHours > 0 ? (remHours + "h " + remMins + "m left") : (remMins + "m left");
-    }
-  }
-
-  txt += "<b>" + (i + 1) + ". " + escapeHtml(ch.name || ch.id) + "</b>\n";
-  txt += "• ID: <code>" + escapeHtml(ch.id) + "</code> | Type: <code>" + (ch.type ? ch.type.toUpperCase() : "PUBLIC") + "</code>\n";
-  txt += "• Status: " + enableTxt + (isExpired ? (" | " + statusTxt) : "") + " | Timer: <b>" + remainingTxt + "</b>\n";
-  if (ch.link) {
-    txt += "• Link: " + escapeHtml(ch.link) + "\n";
-  }
-  txt += "\n";
-
-  // Enable/Disable and Remove actions per channel
-  inlkey.push([
-    { text: isEnabled ? ("⏸️ Disable #" + (i + 1)) : ("▶️ Enable #" + (i + 1)), callback_data: "/fcToggle " + i, style: "primary" },
-    { text: "🗑️ Remove #" + (i + 1), callback_data: "/fcRemovePrompt " + i, style: "primary" }
-  ]);
-}
-
-// Save any auto-expired updates
-Bot.setProperty("forceChannels", forceChannels, "json");
-
-var enforceAdmin = (Bot.getProperty("enforce_admin_force_join") === true);
-inlkey.push([
-  { text: enforceAdmin ? "🛡️ Check Admin on Links: ON" : "🛡️ Check Admin on Links: OFF", callback_data: "/fcAdminToggle", style: "primary" }
-]);
-inlkey.push([
-  { text: "➕ Add Channel", callback_data: "/fcAdd", style: "primary" },
-  { text: "➕ Add Multiple", callback_data: "/fcAddMultiple", style: "primary" }
-]);
-inlkey.push([
-  { text: "🗑️ Clear All", callback_data: "/clearForce", style: "primary" },
-  { text: "⬅️ Back to Admin Panel", callback_data: "/admin", style: "primary" }
-]);
-
-if (request && request.data && request.message) {
-  try {
-    Api.editMessageText({
-      message_id: request.message.message_id,
-      text: txt,
-      parse_mode: "HTML",
-      reply_markup: { inline_keyboard: inlkey }
-    });
-    return;
-  } catch (e) {}
+  txt += statusEmoji + " <b>" + escapeHtml(chTitle) + "</b>\n";
+  txt += "Type: " + typeLabel + "\n";
+  txt += "ID: <code>" + escapeHtml(ch.id) + "</code>\n";
+  txt += "Link: " + escapeHtml(chLink) + "\n\n";
 }
 
 Api.sendMessage({
   chat_id: user.telegramid,
-  text: txt,
+  text: txt.trim(),
   parse_mode: "HTML",
-  reply_markup: { inline_keyboard: inlkey }
+  reply_markup: { keyboard: fcReplyKeyboard, resize_keyboard: true }
 });

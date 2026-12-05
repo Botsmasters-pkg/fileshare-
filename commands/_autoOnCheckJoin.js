@@ -20,7 +20,7 @@ var ch = queue[index];
 if (!ch) return;
 
 function hasJoinReq(chObj, uId) {
-  if (chObj.type === "public") return false;
+  if (chObj.type !== "request") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
@@ -110,7 +110,7 @@ if (promptMsgId && fileParam && fileParam !== "none") {
   }
   if (row.length > 0) grid.push(row);
   grid.push([
-    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + fileParam, style: "primary" }
+    { text: "Check Membership", callback_data: "/checkJoin " + fileParam, style: "primary" }
   ]);
   try {
     Api.editMessageText({

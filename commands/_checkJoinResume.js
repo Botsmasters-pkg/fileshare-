@@ -13,7 +13,7 @@ CMD*/
 if (!user) return;
 
 function hasJoinRequest(chObj, uId) {
-  if (chObj.type === "public") return false;
+  if (chObj.type !== "request") return false;
   var rId = chObj.id ? chObj.id.toString() : "";
   var noPrefix = rId.replace(/^-100|^-/, "");
   return !!(Bot.getProperty("join_req_" + rId + "_" + uId) ||
@@ -80,15 +80,15 @@ if (missingList.length > 0) {
   }
   if (row.length > 0) { grid.push(row); }
   grid.push([
-    { text: "🔄 I Have Joined - Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
+    { text: "Check Membership", callback_data: "/checkJoin " + checkParam, style: "primary" }
   ]);
 
   Api.sendMessage({
     chat_id: user.telegramid,
     text: "⚠️ <b>Channel Membership Incomplete</b>\n<code>———————————————————————</code>\n\n" +
       "You must join the missing channel" + (missingList.length > 1 ? "s" : "") + " below to unlock your file.\n\n" +
-      (hasReqCh ? "📩 <i>For Private Request channels, simply tap the button and send a Join Request — it verifies automatically without admin approval!</i>\n\n" : "") +
-      "👉 Tap each button below, then click <b>I Have Joined - Check Membership</b> (or join to auto-unlock):",
+      (hasReqCh ? "📩 <i>For Join Request channels, simply send a Join Request — it verifies automatically without admin approval!</i>\n\n" : "") +
+      "👉 Tap each button below, then click <b>Check Membership</b> (or join to auto-unlock):",
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: grid },
     on_result: "/onPromptSent " + user.telegramid
@@ -105,7 +105,7 @@ if (effectiveParam && effectiveParam !== "none") {
 } else {
   Api.sendMessage({
     chat_id: user.telegramid,
-    text: "🟢 <b>All Channels Verified Successfully!</b>\n<code>———————————————————————</code>\n\nYou now have full access to download files.",
+    text: "✅ <b>Verified</b>\n<code>———————————————————————</code>\n\nAll channels verified successfully. You now have full access to download files.",
     parse_mode: "HTML"
   });
   Bot.runCommand("/showMenu");

@@ -15,57 +15,41 @@ if (!user) return;
 var isAdmin = (user.telegramid == 8710308658 || user.telegramid == "8710308658") || (user.telegramid == Bot.getProperty("admin_id")) || user.is_admin;
 if (!isAdmin) return;
 
-if (!params) return;
-var type = params.trim().toLowerCase();
+var id = Bot.getProperty("temp_fc_id_" + user.telegramid, "");
+if (!id) {
+  Bot.runCommand("/fcAdd");
+  return;
+}
 
-// Reset all temporary state for clean flow
+var rawType = (params || "").trim().toLowerCase();
+var type = "public";
+if (rawType.indexOf("request") !== -1) {
+  type = "request";
+} else if (rawType.indexOf("private") !== -1) {
+  type = "private";
+}
+
 Bot.setProperty("temp_fc_type_" + user.telegramid, type, "string");
-Bot.setProperty("temp_fc_id_" + user.telegramid, "", "string");
-Bot.setProperty("temp_fc_name_" + user.telegramid, "", "string");
-Bot.setProperty("temp_fc_link_" + user.telegramid, "", "string");
+Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_link", "string");
 Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
 
-var msg = "";
-if (type === "public") {
-  Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_public", "string");
-  msg = "📢 <b>Add Public Channel</b>\n" +
-    "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send only the Public Channel Link or @Username:</b>\n" +
-    "• Link: <code>https://t.me/MyChannel</code>\n" +
-    "• Username: <code>@MyChannel</code>\n" +
-    "• Or forward any post from that channel here.\n\n" +
-    "<i>(Bot must be Administrator in the channel)</i>";
-} else if (type === "request") {
-  Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_chatid", "string");
-  msg = "📩 <b>Add Private Join Request Channel</b>\n" +
-    "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send Channel Chat ID &amp; Join Request Link:</b>\n" +
-    "• Send both together: <code>-1004307092136 | https://t.me/+InviteLink</code>\n" +
-    "• Or send Chat ID <code>-1004307092136</code> (or forward a post) — bot will ask for the link in Step 2.\n\n" +
-    "⚡ <i>Note: Pending join requests are verified automatically (Admin approval NOT required). Give the bot 'Invite Users via Link' admin right in the channel.</i>";
-} else {
-  Bot.setProperty("admin_state_" + user.telegramid, "waiting_fc_chatid", "string");
-  msg = "🔒 <b>Add Private Channel</b>\n" +
-    "<code>———————————————————————</code>\n\n" +
-    "👉 <b>Send Channel Chat ID &amp; Private Invite Link:</b>\n" +
-    "• Send both together: <code>-1004307092136 | https://t.me/+InviteLink</code>\n" +
-    "• Or send Chat ID <code>-1004307092136</code> (or forward a post) — bot will ask for the link in Step 2.\n\n" +
-    "<i>(Bot must be Administrator in the channel)</i>";
-}
+var typeLabel = (type === "request") ? "Join Request" : (type === "private" ? "Private" : "Public");
+var exampleUrl = (type === "public") ? "https://t.me/example" : "https://t.me/+xxxxx";
 
-var cancelPrimaryKeyboard = [
-  [{ text: "❌ Cancel", style: "primary" }]
-];
-
-if (request.data) {
-  try {
-    Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" });
-  } catch (e) {}
-}
+var msg = "🔗 <b>Enter Join URL (Step 3/3)</b>\n" +
+  "<code>———————————————————————</code>\n\n" +
+  "• <b>Type:</b> <code>" + typeLabel + "</code>\n" +
+  "• <b>Channel ID:</b> <code>" + id + "</code>\n\n" +
+  "👉 <b>Send the Join URL for this channel:</b>\n" +
+  "• Example: <code>" + exampleUrl + "</code>" +
+  (type === "request" ? "\n\n⚡ <i>Pending Join Requests are verified automatically without admin approval.</i>" : "");
 
 Api.sendMessage({
-  chat_id: (typeof chat !== "undefined" && chat && chat.chatid) ? chat.chatid : (typeof user !== "undefined" && user && user.telegramid ? user.telegramid : null),
+  chat_id: user.telegramid,
   text: msg,
   parse_mode: "HTML",
-  reply_markup: { keyboard: cancelPrimaryKeyboard, resize_keyboard: true }
+  reply_markup: {
+    keyboard: [[{ text: "❌ Cancel", style: "danger" }]],
+    resize_keyboard: true
+  }
 });

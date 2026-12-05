@@ -95,14 +95,18 @@ if (request && request.message && request.message.text) {
 }
 
 // Global Cancel check for admin states
-if (incomingText === "❌ Cancel" || incomingText === "⬅️ Cancel" || incomingText.toLowerCase() === "cancel" || incomingText === "/cancel") {
+if (incomingText === "❌ Cancel" || incomingText === "⬅️ Cancel" || incomingText === "Cancel" || incomingText.toLowerCase() === "cancel" || incomingText === "/cancel") {
   if (isAdmin && adminState) {
+    var wasFcState = (adminState.indexOf("waiting_fc_") === 0);
     Bot.setProperty("admin_state_" + user.telegramid, "", "string");
     Bot.setProperty("temp_last_text_" + user.telegramid, "", "string");
     Bot.setProperty("temp_fc_id_" + user.telegramid, "", "string");
+    Bot.setProperty("temp_fc_name_" + user.telegramid, "", "string");
     Bot.setProperty("temp_fc_link_" + user.telegramid, "", "string");
+    Bot.setProperty("temp_fc_type_" + user.telegramid, "", "string");
+    Bot.setProperty("temp_fc_remove_idx_" + user.telegramid, "", "string");
     Bot.sendMessage("❌ Operation cancelled.");
-    Bot.runCommand("/admin");
+    Bot.runCommand(wasFcState ? "/adminForceChannel" : "/admin");
     return;
   }
 }
@@ -111,8 +115,25 @@ if (incomingText === "❌ Cancel" || incomingText === "⬅️ Cancel" || incomin
 if (isAdmin && adminState) {
   Bot.setProperty("temp_last_text_" + user.telegramid, incomingText, "string");
 
-  if (adminState === "waiting_fc_chatid" || adminState === "waiting_fc_public" || adminState === "waiting_fc_channel" || adminState === "waiting_fc_id") {
+  if (adminState === "waiting_fc_ref" || adminState === "waiting_fc_chatid" || adminState === "waiting_fc_public" || adminState === "waiting_fc_channel" || adminState === "waiting_fc_id") {
     Bot.runCommand("/fcSaveChannel " + incomingText);
+    return;
+  }
+  if (adminState === "waiting_fc_type") {
+    var tLow = incomingText.toLowerCase();
+    if (tLow === "public" || tLow.indexOf("public") !== -1) {
+      Bot.runCommand("/fcStepType public");
+    } else if (tLow === "join request" || tLow === "request" || tLow.indexOf("request") !== -1) {
+      Bot.runCommand("/fcStepType request");
+    } else if (tLow === "private" || tLow.indexOf("private") !== -1) {
+      Bot.runCommand("/fcStepType private");
+    } else {
+      Api.sendMessage({
+        chat_id: user.telegramid,
+        text: "⚠️ Please choose a Channel Type from the buttons below: <b>Public</b>, <b>Private</b>, or <b>Join Request</b>.",
+        parse_mode: "HTML"
+      });
+    }
     return;
   }
   if (adminState === "waiting_fc_link") {
@@ -121,6 +142,34 @@ if (isAdmin && adminState) {
   }
   if (adminState === "waiting_fc_multiple") {
     Bot.runCommand("/fcSaveMultiple " + incomingText);
+    return;
+  }
+  if (adminState === "waiting_fc_remove_select") {
+    if (incomingText === "🔙 Back" || incomingText === "⬅️ Back to Force Channels" || incomingText === "⬅️ Cancel & Back") {
+      Bot.runCommand("/adminForceChannel");
+      return;
+    }
+    Bot.runCommand("/fcRemovePrompt " + incomingText);
+    return;
+  }
+  if (adminState === "waiting_fc_remove_confirm") {
+    var rIdx = Bot.getProperty("temp_fc_remove_idx_" + user.telegramid, "");
+    if (incomingText === "Confirm Remove" || incomingText.toLowerCase() === "confirm remove" || incomingText === "✅ Confirm Remove") {
+      Bot.runCommand("/fcRemoveConfirm " + rIdx);
+    } else {
+      Bot.setProperty("admin_state_" + user.telegramid, "", "string");
+      Bot.setProperty("temp_fc_remove_idx_" + user.telegramid, "", "string");
+      Bot.sendMessage("❌ Removal cancelled.");
+      Bot.runCommand("/adminForceChannel");
+    }
+    return;
+  }
+  if (adminState === "waiting_fc_toggle") {
+    if (incomingText === "🔙 Back" || incomingText === "⬅️ Back to Force Channels" || incomingText === "⬅️ Cancel & Back") {
+      Bot.runCommand("/adminForceChannel");
+      return;
+    }
+    Bot.runCommand("/fcToggle " + incomingText);
     return;
   }
   if (adminState === "waiting_pc_single" || adminState === "waiting_pc_multiple") {
@@ -231,8 +280,12 @@ if (incomingText) {
       Bot.runCommand("/fcAddMultiple");
       return;
     }
-    if (t === "📄 View Channel List" || t === "📄 List Channels" || low.indexOf("view channel list") !== -1 || low.indexOf("list channel") !== -1) {
+    if (t === "📋 List Channels" || t === "📄 View Channel List" || t === "📄 List Channels" || low.indexOf("view channel list") !== -1 || low.indexOf("list channel") !== -1) {
       Bot.runCommand("/fcList");
+      return;
+    }
+    if (t === "🔁 Enable/Disable Channel" || low === "enable/disable channel" || low.indexOf("enable/disable") !== -1) {
+      Bot.runCommand("/fcToggleMenu");
       return;
     }
     var chConfirmMatch = t.match(/Yes[,\s]+(?:Remove\s+Channel|Remove)\s+(\d+)/i);
@@ -245,24 +298,28 @@ if (incomingText) {
       Bot.runCommand("/fcRemovePrompt " + (parseInt(chRemoveMatch[1]) - 1));
       return;
     }
-    if (t === "❌ Remove Channel" || low === "remove channel" || low === "/removechannel") {
+    if (t === "🗑 Remove Channel" || t === "🗑️ Remove Channel" || t === "❌ Remove Channel" || low === "remove channel" || low === "/removechannel") {
       Bot.runCommand("/fcRemoveMenu");
       return;
     }
-    if (t === "📢 Public Channel" || low.indexOf("public channel") !== -1) {
+    if (t === "Public" || t === "📢 Public Channel" || low.indexOf("public channel") !== -1) {
       Bot.runCommand("/fcStepType public");
       return;
     }
-    if (t === "🔒 Private Channel" || low.indexOf("private channel") !== -1) {
+    if (t === "Private" || t === "🔒 Private Channel" || low.indexOf("private channel") !== -1) {
       Bot.runCommand("/fcStepType private");
       return;
     }
-    if (t === "📩 Private Request Channel" || low.indexOf("request channel") !== -1) {
+    if (t === "Join Request" || t === "📩 Private Request Channel" || low.indexOf("request channel") !== -1) {
       Bot.runCommand("/fcStepType request");
       return;
     }
     if (t === "🗑️ Clear All Channels" || low.indexOf("clear all") !== -1) {
       Bot.runCommand("/clearForce");
+      return;
+    }
+    if (t === "🔙 Back") {
+      Bot.runCommand("/admin");
       return;
     }
     if (t === "⬅️ Cancel & Back" || t === "⬅️ Back to Force Channels" || low.indexOf("back to force") !== -1) {
