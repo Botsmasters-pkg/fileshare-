@@ -31,7 +31,8 @@ if (options && options.result && options.result.message_id) {
     var targetChatId = (options.result.chat && options.result.chat.id) ? options.result.chat.id : candidateId;
     Api.deleteMessage({
       chat_id: targetChatId,
-      message_id: options.result.message_id
+      message_id: options.result.message_id,
+      on_error: "/noop"
     });
   } catch (e) {}
 }

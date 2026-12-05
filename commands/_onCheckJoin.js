@@ -82,7 +82,8 @@ if (missingList.length > 0) {
 
   var oldPromptId = Bot.getProperty("pending_prompt_msg_" + user.telegramid, "");
   if (oldPromptId) {
-    try { Api.deleteMessage({ chat_id: user.telegramid, message_id: parseInt(oldPromptId) }); } catch (e) {}
+    Bot.setProperty("pending_prompt_msg_" + user.telegramid, "", "string");
+    try { Api.deleteMessage({ chat_id: user.telegramid, message_id: parseInt(oldPromptId), on_error: "/noop" }); } catch (e) {}
   }
 
   var grid = [];

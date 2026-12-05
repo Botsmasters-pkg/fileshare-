@@ -53,7 +53,7 @@ var msg = "🗑️ <b>Select a Force Channel to Remove:</b>\n" +
 
 if (request.data) {
   try {
-    Api.deleteMessage({ message_id: request.message.message_id });
+    Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" });
   } catch (e) {}
 }
 

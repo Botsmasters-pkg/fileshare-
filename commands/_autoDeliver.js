@@ -24,7 +24,7 @@ var promptMsgId = Bot.getProperty("pending_prompt_msg_" + targetUid, "");
 if (promptMsgId) {
   Bot.setProperty("pending_prompt_msg_" + targetUid, "", "string");
   try {
-    Api.deleteMessage({ chat_id: targetUid, message_id: parseInt(promptMsgId) });
+    Api.deleteMessage({ chat_id: targetUid, message_id: parseInt(promptMsgId), on_error: "/noop" });
   } catch (e) {}
 }
 

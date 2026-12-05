@@ -29,7 +29,7 @@ var msg = "➕ <b>Add Multiple Force Join Channels</b>\n" +
   "<i>Note: Bot must be Administrator in every channel.</i>";
 
 if (request && request.data && request.message) {
-  try { Api.deleteMessage({ message_id: request.message.message_id }); } catch (e) {}
+  try { Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" }); } catch (e) {}
 }
 
 Api.sendMessage({

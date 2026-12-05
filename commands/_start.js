@@ -226,10 +226,6 @@ if (channelsToVerify.length === 0) {
   return;
 }
 
-try {
-  Api.sendChatAction({ chat_id: user.telegramid, action: rawStartParam ? "upload_document" : "typing" });
-} catch (e) {}
-
 // Sequential race-free verification with minimal DB state
 if (Bot.getProperty("live_verified_" + user.telegramid)) {
   Bot.setProperty("live_verified_" + user.telegramid, "", "string");

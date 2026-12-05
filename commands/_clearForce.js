@@ -26,7 +26,7 @@ var clearForcePrimary = [
 var msg = "🗑️ <b>All Force Channels have been cleared!</b>";
 
 if (request.data) {
-  try { Api.deleteMessage({ message_id: request.message.message_id }); } catch (e) {}
+  try { Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" }); } catch (e) {}
 }
 
 Api.sendMessage({

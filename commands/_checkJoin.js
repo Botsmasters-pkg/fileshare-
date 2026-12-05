@@ -19,8 +19,13 @@ if (request && request.id) {
 }
 
 if (request && request.data && request.message) {
+  Bot.setProperty("pending_prompt_msg_" + user.telegramid, "", "string");
   try {
-    Api.deleteMessage({ chat_id: request.message.chat.id, message_id: request.message.message_id });
+    Api.deleteMessage({
+      chat_id: request.message.chat.id,
+      message_id: request.message.message_id,
+      on_error: "/noop"
+    });
   } catch (e) {}
 }
 
@@ -154,10 +159,6 @@ if (channelsToVerify.length === 0) {
   }
   return;
 }
-
-try {
-  Api.sendChatAction({ chat_id: user.telegramid, action: (checkParam && checkParam !== "none") ? "upload_document" : "typing" });
-} catch (e) {}
 
 if (Bot.getProperty("live_verified_" + user.telegramid)) {
   Bot.setProperty("live_verified_" + user.telegramid, "", "string");

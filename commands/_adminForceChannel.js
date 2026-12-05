@@ -110,7 +110,7 @@ var msg = "🔧 <b>Force Join Channel Management</b>\n" +
 
 if (request.data) {
   try {
-    Api.deleteMessage({ message_id: request.message.message_id });
+    Api.deleteMessage({ message_id: request.message.message_id, on_error: "/noop" });
   } catch (e) {}
 }
 

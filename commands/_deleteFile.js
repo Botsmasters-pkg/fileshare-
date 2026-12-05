@@ -26,7 +26,8 @@ if (request.data) {
   try {
     Api.deleteMessage({
       chat_id: request.message.chat.id,
-      message_id: request.message.message_id
+      message_id: request.message.message_id,
+      on_error: "/noop"
     });
   } catch (e) {}
 }
