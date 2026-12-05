@@ -76,14 +76,13 @@ var fileParam = Bot.getProperty("auto_param_" + targetUid, "") || Bot.getPropert
 var promptMsgId = Bot.getProperty("pending_prompt_msg_" + targetUid, "");
 
 if (missingList.length === 0) {
-  if (fileParam && fileParam !== "none") {
-    Bot.runCommand("/autoDeliver " + targetUid + " " + fileParam);
-  }
+  Bot.runCommand("/autoDeliver " + targetUid + " " + (fileParam || "none"));
   return;
 }
 
 // Still missing another channel: update the prompt message so only remaining missing channels show
-if (promptMsgId && fileParam && fileParam !== "none") {
+if (promptMsgId) {
+  var cbFileParam = (fileParam && fileParam !== "none") ? fileParam : "none";
   var grid = [];
   var row = [];
   var hasReqCh = false;
@@ -110,7 +109,7 @@ if (promptMsgId && fileParam && fileParam !== "none") {
   }
   if (row.length > 0) grid.push(row);
   grid.push([
-    { text: "Check Membership", callback_data: "/checkJoin " + fileParam, style: "primary" }
+    { text: "Check Membership", callback_data: "/checkJoin " + cbFileParam, style: "primary" }
   ]);
   try {
     Api.editMessageText({

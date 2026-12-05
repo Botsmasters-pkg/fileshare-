@@ -10,12 +10,37 @@
   group: 
 CMD*/
 
-// 1. Live Join Request Capture (Private Request Channels)
+// 1. Live Join Request Capture (Private / Join Request Channels)
+var joinReqObj = null;
 if (request && request.chat_join_request) {
-  var chatObj = request.chat_join_request.chat;
-  var fromObj = request.chat_join_request.from;
+  joinReqObj = request.chat_join_request;
+} else if (typeof tgUpdate !== "undefined" && tgUpdate && tgUpdate.chat_join_request) {
+  joinReqObj = tgUpdate.chat_join_request;
+} else if (
+  request &&
+  request.chat &&
+  (request.user_chat_id || request.invite_link || request.from_user || (request.from && request.date)) &&
+  !request.text &&
+  !request.caption &&
+  !request.message &&
+  !request.new_chat_member &&
+  !request.data &&
+  !request.document &&
+  !request.photo &&
+  !request.video &&
+  !request.audio &&
+  !request.voice &&
+  !request.animation &&
+  !request.video_note
+) {
+  joinReqObj = request;
+}
+
+if (joinReqObj) {
+  var chatObj = joinReqObj.chat;
+  var fromObj = joinReqObj.from || joinReqObj.from_user;
   var cId = (chatObj && chatObj.id) ? chatObj.id.toString() : "";
-  var uId = (fromObj && fromObj.id) ? fromObj.id.toString() : "";
+  var uId = (fromObj && fromObj.id) ? fromObj.id.toString() : (joinReqObj.user_chat_id ? joinReqObj.user_chat_id.toString() : "");
 
   if (cId && uId) {
     var noPrefix = cId.replace(/^-100|^-/, "");
@@ -27,7 +52,8 @@ if (request && request.chat_join_request) {
       Bot.setProperty("join_req_@" + uName + "_" + uId, true, "boolean");
     }
     var pendingReqFile = Bot.getProperty("pending_file_" + uId, "");
-    if (pendingReqFile && pendingReqFile !== "none") {
+    var pendingPrompt = Bot.getProperty("pending_prompt_msg_" + uId, "");
+    if ((pendingReqFile && pendingReqFile !== "none") || pendingPrompt) {
       Bot.runCommand("/autoCheckJoin " + uId);
     }
   }
@@ -35,10 +61,18 @@ if (request && request.chat_join_request) {
 }
 
 // 2. Live Chat Member Updates (Leave / Kick / Auto-Deliver on Join)
+var cMember = null;
 if (request && request.chat_member) {
-  var cMember = request.chat_member;
+  cMember = request.chat_member;
+} else if (typeof tgUpdate !== "undefined" && tgUpdate && tgUpdate.chat_member) {
+  cMember = tgUpdate.chat_member;
+} else if (request && request.new_chat_member && request.chat) {
+  cMember = request;
+}
+
+if (cMember) {
   var cChatId = (cMember.chat && cMember.chat.id) ? cMember.chat.id.toString() : "";
-  var targetUser = (cMember.new_chat_member && cMember.new_chat_member.user) ? cMember.new_chat_member.user : cMember.from;
+  var targetUser = (cMember.new_chat_member && cMember.new_chat_member.user) ? cMember.new_chat_member.user : (cMember.from || cMember.from_user);
   var uTargetId = (targetUser && targetUser.id) ? targetUser.id.toString() : "";
   var newStatus = (cMember.new_chat_member && cMember.new_chat_member.status) ? cMember.new_chat_member.status : "";
 
@@ -56,7 +90,8 @@ if (request && request.chat_member) {
     var isJoinedNow = (newStatus === "member" || newStatus === "administrator" || newStatus === "creator" || (newStatus === "restricted" && cMember.new_chat_member && cMember.new_chat_member.is_member));
     if (isJoinedNow) {
       var pendingAutoFile = Bot.getProperty("pending_file_" + uTargetId, "");
-      if (pendingAutoFile && pendingAutoFile !== "none") {
+      var pendingAutoPrompt = Bot.getProperty("pending_prompt_msg_" + uTargetId, "");
+      if ((pendingAutoFile && pendingAutoFile !== "none") || pendingAutoPrompt) {
         Bot.runCommand("/autoCheckJoin " + uTargetId);
       }
     }

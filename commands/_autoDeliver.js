@@ -13,19 +13,28 @@ CMD*/
 var parts = (params || "").trim().split(/\s+/);
 var targetUid = parts[0] || "";
 var targetId = parts.slice(1).join(" ").trim();
-if (!targetUid || !targetId) return;
+if (!targetUid) return;
 
 // Single-delivery guard for concurrent join events
 var pendingNow = Bot.getProperty("pending_file_" + targetUid, "");
-if (!pendingNow || pendingNow === "none") return;
+var promptMsgId = Bot.getProperty("pending_prompt_msg_" + targetUid, "");
+if ((!pendingNow || pendingNow === "none") && !promptMsgId) return;
 
 Bot.setProperty("pending_file_" + targetUid, "", "string");
-var promptMsgId = Bot.getProperty("pending_prompt_msg_" + targetUid, "");
 if (promptMsgId) {
   Bot.setProperty("pending_prompt_msg_" + targetUid, "", "string");
   try {
     Api.deleteMessage({ chat_id: targetUid, message_id: parseInt(promptMsgId), on_error: "/noop" });
   } catch (e) {}
+}
+
+if (!targetId || targetId === "none") {
+  Api.sendMessage({
+    chat_id: targetUid,
+    text: "✅ <b>Verified</b>\n<code>———————————————————————</code>\n\nAll channels verified successfully. You now have full access to download files.",
+    parse_mode: "HTML"
+  });
+  return;
 }
 
 function escapeHtml(str) {

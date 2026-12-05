@@ -23,20 +23,21 @@ function escapeHtml(str) {
     .replace(/>/g, "&gt;");
 }
 
+var msgObj = (request && request.message) ? request.message : request;
 var fwChatObj = null;
-if (request && request.message) {
-  if (request.message.forward_from_chat) {
-    fwChatObj = request.message.forward_from_chat;
-  } else if (request.message.forward_origin && request.message.forward_origin.chat) {
-    fwChatObj = request.message.forward_origin.chat;
+if (msgObj) {
+  if (msgObj.forward_from_chat) {
+    fwChatObj = msgObj.forward_from_chat;
+  } else if (msgObj.forward_origin && msgObj.forward_origin.chat) {
+    fwChatObj = msgObj.forward_origin.chat;
   }
 }
 
 var text = "";
 if (params && params.trim() !== "") {
   text = params.trim();
-} else if (request && request.message && request.message.text) {
-  text = request.message.text.trim();
+} else if (msgObj && msgObj.text) {
+  text = msgObj.text.trim();
 } else {
   text = Bot.getProperty("temp_last_text_" + user.telegramid, "");
 }

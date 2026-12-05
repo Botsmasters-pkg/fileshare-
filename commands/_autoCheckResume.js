@@ -45,6 +45,6 @@ var missingList = Bot.getProperty("auto_missing_" + targetUid, []);
 if (!Array.isArray(missingList)) missingList = [];
 var fileParam = Bot.getProperty("auto_param_" + targetUid, "") || Bot.getProperty("pending_file_" + targetUid, "");
 
-if (missingList.length === 0 && fileParam && fileParam !== "none") {
-  Bot.runCommand("/autoDeliver " + targetUid + " " + fileParam);
+if (missingList.length === 0) {
+  Bot.runCommand("/autoDeliver " + targetUid + " " + (fileParam || "none"));
 }

@@ -14,7 +14,9 @@ var targetUid = (params || "").trim();
 if (!targetUid) return;
 
 var pendingFile = Bot.getProperty("pending_file_" + targetUid, "");
-if (!pendingFile || pendingFile === "none") return;
+var pendingPrompt = Bot.getProperty("pending_prompt_msg_" + targetUid, "");
+if ((!pendingFile || pendingFile === "none") && !pendingPrompt) return;
+var effectiveParam = (pendingFile && pendingFile !== "none") ? pendingFile : "none";
 
 var forceChannels = Bot.getProperty("forceChannels", []);
 if (!Array.isArray(forceChannels)) forceChannels = [];
@@ -81,13 +83,13 @@ for (var a = 0; a < activeChannels.length; a++) {
 }
 
 if (channelsToVerify.length === 0) {
-  Bot.runCommand("/autoDeliver " + targetUid + " " + pendingFile);
+  Bot.runCommand("/autoDeliver " + targetUid + " " + effectiveParam);
   return;
 }
 
 Bot.setProperty("auto_missing_" + targetUid, [], "json");
 Bot.setProperty("auto_queue_" + targetUid, channelsToVerify, "json");
-Bot.setProperty("auto_param_" + targetUid, pendingFile, "string");
+Bot.setProperty("auto_param_" + targetUid, effectiveParam, "string");
 
 Api.getChatMember({
   chat_id: channelsToVerify[0].id,
